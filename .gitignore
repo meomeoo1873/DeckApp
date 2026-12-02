@@ -1,0 +1,17 @@
+# .NET
+Agent/bin/
+Agent/obj/
+
+# Flutter / Android
+phone/.dart_tool/
+phone/build/
+phone/.flutter-plugins
+phone/.flutter-plugins-dependencies
+phone/android/.gradle/
+phone/android/local.properties
+phone/ios/Flutter/ephemeral/
+
+# IDE
+.idea/
+.vs/
+*.iml

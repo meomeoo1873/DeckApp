@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeckApp Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Thiết bị và trang">
+    <div class="brand">DeckApp <span>Studio</span></div>
+
+    <h2>Thiết bị</h2>
+    <div id="devices"></div>
+
+    <h2 class="row-between"><span>Trang</span><span id="page-count"></span></h2>
+    <div id="pages"></div>
+    <button type="button" class="side-btn ghost" id="add-page">+ Trang mới</button>
+
+    <div class="grow"></div>
+    <h2>Cài đặt</h2>
+    <button type="button" class="side-btn" id="nav-connect" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 20h.01"/></svg>
+      Kết nối thiết bị
+    </button>
+  </aside>
+
+  <main id="main">
+    <div id="banner" class="banner" hidden></div>
+
+    <section id="editor">
+      <div class="topbar">
+        <label for="page-title" class="sr-only">Tên trang</label>
+        <input id="page-title" type="text" maxlength="20" autocomplete="off">
+        <span id="sync" role="status"></span>
+        <button type="button" class="btn" id="undo">Hoàn tác</button>
+        <button type="button" class="btn danger" id="del-page">Xóa trang</button>
+      </div>
+      <p class="hint">Bấm một mục trong thư viện bên dưới để thêm vào ô trống đầu tiên. Kéo ô trên điện thoại để di chuyển, kéo góc dưới bên phải để đổi cỡ, bấm vào ô để chỉnh. Phím mũi tên di chuyển, Shift + mũi tên đổi cỡ, Delete xóa. Thay đổi tự lưu và gửi sang điện thoại.</p>
+
+      <div class="stage">
+        <div class="stage-left">
+          <div class="preview-bar">
+            <span class="muted">Xem trước</span>
+            <div id="theme-switch" class="seg" role="group" aria-label="Giao diện xem trước"></div>
+          </div>
+          <div class="frame-wrap">
+            <div class="bezel">
+              <div id="screen" class="screen">
+                <div class="mock-header" aria-hidden="true"><span><b id="mock-clock">00:00</b> <small id="mock-date"></small></span><span id="mock-pc"></span></div>
+                <div id="grid" class="grid"></div>
+                <div id="mock-dots" class="mock-dots" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+          <span class="muted small" id="grid-note"></span>
+        </div>
+
+        <section id="inspector" class="panel" aria-label="Thuộc tính"></section>
+      </div>
+
+      <section class="panel library" aria-label="Thư viện">
+        <div class="lib-top">
+          <div id="lib-tabs" class="seg" role="group" aria-label="Loại"></div>
+          <label for="lib-search" class="sr-only">Tìm trong thư viện</label>
+          <input id="lib-search" type="search" placeholder="Tìm" autocomplete="off">
+          <span id="lib-count" class="muted small"></span>
+        </div>
+        <div id="lib-grid" class="lib-grid"></div>
+      </section>
+    </section>
+
+    <section id="connect" hidden></section>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="studio.js"></script>
+</body>
+</html>

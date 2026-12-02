@@ -1,0 +1,253 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import 'models.dart';
+
+enum ConnStatus { disconnected, connecting, connected }
+
+/// Giữ kết nối WebSocket tới agent trên máy tính, và toàn bộ dữ liệu nhận về.
+class Connection extends ChangeNotifier {
+  static const int port = 48765; // phải khớp DeckServer.Port bên agent
+  static const int historyLength = 60;
+
+  ConnStatus status = ConnStatus.disconnected;
+  String? error;
+
+  LayoutSpec? layout;
+  Stats stats = const Stats();
+  MediaInfo media = const MediaInfo();
+  final List<double> cpuHistory = [];
+  final List<double> netHistory = [];
+
+  String ip = '';
+  String code = '';
+  String themeKey = 'glass';
+  bool autoConnect = false;
+
+  WebSocketChannel? _ch;
+  StreamSubscription<dynamic>? _sub;
+  Timer? _retry;
+  bool _wantConnected = false;
+  bool _everAuthed = false;
+
+  /// Đang ở trong phiên làm việc: đã ghép đôi xong (kể cả lúc đang tự kết nối lại).
+  bool get inSession =>
+      status == ConnStatus.connected || (_everAuthed && _wantConnected);
+
+  // ------------------------------------------------------------ Lưu trữ
+
+  Future<void> loadPrefs() async {
+    final p = await SharedPreferences.getInstance();
+    ip = p.getString('ip') ?? '';
+    code = p.getString('code') ?? '';
+    themeKey = p.getString('theme') ?? 'glass';
+    autoConnect = p.getBool('auto') ?? false;
+  }
+
+  Future<void> _savePrefs() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('ip', ip);
+    await p.setString('code', code);
+    await p.setString('theme', themeKey);
+    await p.setBool('auto', autoConnect);
+  }
+
+  void setTheme(String key) {
+    themeKey = key;
+    notifyListeners();
+    _savePrefs();
+  }
+
+  // ------------------------------------------------------------ Kết nối
+
+  void connect(String ip, String code) {
+    this.ip = ip.trim();
+    this.code = code.trim();
+    _wantConnected = true;
+    _everAuthed = false;
+    error = null;
+    _retry?.cancel();
+    _open();
+  }
+
+  void disconnect() {
+    _wantConnected = false;
+    _everAuthed = false;
+    autoConnect = false;
+    _retry?.cancel();
+    _sub?.cancel();
+    _sub = null;
+    final ch = _ch;
+    _ch = null;
+    if (ch != null) {
+      try {
+        ch.sink.close();
+      } catch (_) {}
+    }
+    status = ConnStatus.disconnected;
+    layout = null;
+    notifyListeners();
+    _savePrefs();
+  }
+
+  void _open() {
+    _sub?.cancel();
+    _sub = null;
+    final old = _ch;
+    _ch = null;
+    if (old != null) {
+      try {
+        old.sink.close();
+      } catch (_) {}
+    }
+
+    status = ConnStatus.connecting;
+    notifyListeners();
+
+    final WebSocketChannel ch;
+    try {
+      ch = WebSocketChannel.connect(Uri.parse('ws://$ip:$port/ws'));
+    } catch (_) {
+      _wantConnected = false;
+      status = ConnStatus.disconnected;
+      error = 'Địa chỉ IP không hợp lệ';
+      notifyListeners();
+      return;
+    }
+    _ch = ch;
+
+    ch.ready.then((_) {
+      if (identical(ch, _ch)) {
+        ch.sink.add(jsonEncode({'type': 'hello', 'code': code}));
+      }
+    }).catchError((Object e) {
+      _closed(ch,
+          'Không kết nối được tới $ip. Kiểm tra cùng Wi-Fi, firewall và địa chỉ IP.');
+    });
+
+    _sub = ch.stream.listen(
+      _onMessage,
+      onError: (Object e) => _closed(
+          ch,
+          _everAuthed
+              ? 'Mất kết nối với máy tính'
+              : 'Không kết nối được tới $ip. Kiểm tra cùng Wi-Fi, firewall và địa chỉ IP.'),
+      onDone: () => _closed(ch, null),
+      cancelOnError: true,
+    );
+  }
+
+  void _closed(WebSocketChannel ch, String? msg) {
+    if (!identical(ch, _ch)) return; // kênh cũ, bỏ qua
+    _sub?.cancel();
+    _sub = null;
+    _ch = null;
+
+    if (_everAuthed && _wantConnected) {
+      // Đang dùng mà bị rớt: tự thử lại sau 2 giây.
+      status = ConnStatus.connecting;
+      _retry?.cancel();
+      _retry = Timer(const Duration(seconds: 2), () {
+        if (_wantConnected) _open();
+      });
+    } else {
+      _wantConnected = false;
+      status = ConnStatus.disconnected;
+      error ??= msg ?? 'Mất kết nối với máy tính';
+    }
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ Nhận tin
+
+  void _onMessage(dynamic raw) {
+    if (raw is! String) return;
+
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return;
+    }
+    if (decoded is! Map<String, dynamic>) return;
+    final m = decoded;
+
+    switch (m['type']) {
+      case 'welcome':
+        _everAuthed = true;
+        status = ConnStatus.connected;
+        error = null;
+        autoConnect = true;
+        _savePrefs();
+        break;
+
+      case 'error':
+        final reason = m['reason'];
+        if (reason == 'bad_code') {
+          error = 'Sai mã ghép đôi';
+        } else if (reason == 'locked') {
+          error = 'Nhập sai nhiều lần, hãy thử lại sau 1 phút';
+        } else {
+          error = 'Lỗi từ máy tính: $reason';
+        }
+        // Dừng hẳn, không chờ agent đóng kết nối, để màn hình nhập mã hiện lại ngay.
+        _wantConnected = false;
+        _everAuthed = false;
+        _retry?.cancel();
+        _sub?.cancel();
+        _sub = null;
+        final bad = _ch;
+        _ch = null;
+        try {
+          bad?.sink.close();
+        } catch (_) {}
+        status = ConnStatus.disconnected;
+        layout = null;
+        break;
+
+      case 'layout':
+        final l = m['layout'];
+        if (l is Map<String, dynamic>) {
+          layout = LayoutSpec.fromJson(l);
+        }
+        break;
+
+      case 'stats':
+        stats = Stats.fromJson(m);
+        _push(cpuHistory, stats.cpu);
+        _push(netHistory, stats.netDown);
+        break;
+
+      case 'media':
+        media = MediaInfo.fromJson(m);
+        break;
+    }
+    notifyListeners();
+  }
+
+  void _push(List<double> list, double v) {
+    list.add(v);
+    if (list.length > historyLength) {
+      list.removeAt(0);
+    }
+  }
+
+  // ------------------------------------------------------------ Gửi lệnh
+
+  void sendAction(String id) {
+    if (status != ConnStatus.connected) return;
+    _ch?.sink.add(jsonEncode({'type': 'action', 'id': id}));
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    _sub?.cancel();
+    _ch?.sink.close();
+    super.dispose();
+  }
+}

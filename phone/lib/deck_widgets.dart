@@ -1,0 +1,732 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'connection.dart';
+import 'models.dart';
+import 'theme.dart';
+import 'util.dart';
+
+const _weekdays = [
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+  'Chủ Nhật',
+];
+
+/// Chọn widget theo "kind" trong layout.json. Thêm widget mới = thêm một case ở đây.
+Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
+  switch (kind) {
+    case 'clock':
+      return ClockWidget(t: t);
+    case 'cpu':
+      return CpuWidget(t: t, load: c.stats.cpu, history: c.cpuHistory);
+    case 'ram':
+      return RamWidget(t: t, stats: c.stats);
+    case 'disks':
+      return DisksWidget(t: t, disks: c.stats.disks);
+    case 'net':
+      return NetWidget(
+        t: t,
+        down: c.stats.netDown,
+        up: c.stats.netUp,
+        history: c.netHistory,
+      );
+    case 'media':
+      return MediaWidget(t: t, media: c.media, onAction: c.sendAction);
+    default:
+      return DeckCard(
+        t: t,
+        child: Center(
+          child: Text(
+            'Widget "$kind" chưa được hỗ trợ',
+            textAlign: TextAlign.center,
+            style: t.ts(12, color: t.muted),
+          ),
+        ),
+      );
+  }
+}
+
+// ================================================================ Lưới
+
+/// Vẽ một trang theo lưới cols x rows; mỗi widget nằm ở ô (x, y) cỡ w x h.
+class PageGrid extends StatelessWidget {
+  const PageGrid({
+    super.key,
+    required this.page,
+    required this.conn,
+    required this.t,
+  });
+
+  final PageSpec page;
+  final Connection conn;
+  final DeckTheme t;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = 8.0;
+        final cw = math.max(0.0, (c.maxWidth - gap * (page.cols - 1)) / page.cols);
+        final ch = math.max(0.0, (c.maxHeight - gap * (page.rows - 1)) / page.rows);
+        return Stack(
+          children: [
+            for (final w in page.widgets)
+              Positioned(
+                left: w.x * (cw + gap),
+                top: w.y * (ch + gap),
+                width: w.w * cw + (w.w - 1) * gap,
+                height: w.h * ch + (w.h - 1) * gap,
+                child: buildDeckWidget(w.kind, conn, t),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ Thành phần chung
+
+class DeckCard extends StatelessWidget {
+  const DeckCard({
+    super.key,
+    required this.t,
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+  });
+
+  final DeckTheme t;
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(t.radius),
+        border: Border.all(color: t.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, required this.t});
+
+  final String text;
+  final DeckTheme t;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: t.ts(12, w: FontWeight.w600, color: t.muted),
+    );
+  }
+}
+
+/// Số lớn kèm đơn vị, tự co lại cho vừa khung.
+class BigValue extends StatelessWidget {
+  const BigValue({
+    super.key,
+    required this.t,
+    required this.value,
+    required this.unit,
+    required this.color,
+  });
+
+  final DeckTheme t;
+  final String value, unit;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            value,
+            style: t.ts(56,
+                w: FontWeight.w700, color: color, tabular: true, height: 1),
+          ),
+          const SizedBox(width: 2),
+          Text(unit, style: t.ts(22, color: color)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Thanh tiến độ 0..100.
+class BarMeter extends StatelessWidget {
+  const BarMeter({
+    super.key,
+    required this.t,
+    required this.value,
+    required this.color,
+    this.height = 8,
+  });
+
+  final DeckTheme t;
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: Stack(
+        children: [
+          Container(height: height, color: t.track),
+          FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: clampD(value / 100, 0, 1),
+            child: Container(height: height, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Đồ thị đường nhỏ. maxY = null thì tự co theo giá trị lớn nhất.
+class Sparkline extends StatelessWidget {
+  const Sparkline({
+    super.key,
+    required this.data,
+    required this.color,
+    this.maxY,
+  });
+
+  final List<double> data;
+  final Color color;
+  final double? maxY;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _SparkPainter(List<double>.of(data), color, maxY),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.data, this.color, this.maxY);
+
+  final List<double> data;
+  final Color color;
+  final double? maxY;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (data.length < 2 || size.width <= 0 || size.height <= 0) return;
+
+    var top = maxY ?? 1.0;
+    if (maxY == null) {
+      for (final v in data) {
+        top = math.max(top, v);
+      }
+    }
+    if (top <= 0) top = 1;
+
+    final n = data.length;
+    final line = Path();
+    for (var i = 0; i < n; i++) {
+      final x = i / (n - 1) * size.width;
+      final y = size.height - clampD(data[i] / top, 0, 1) * (size.height - 4) - 2;
+      if (i == 0) {
+        line.moveTo(x, y);
+      } else {
+        line.lineTo(x, y);
+      }
+    }
+
+    final fill = Path.from(line)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = color.withValues(alpha: 0.16),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparkPainter oldDelegate) => true;
+}
+
+// ================================================================ Widget: đồng hồ
+
+class ClockWidget extends StatefulWidget {
+  const ClockWidget({super.key, required this.t});
+
+  final DeckTheme t;
+
+  @override
+  State<ClockWidget> createState() => _ClockWidgetState();
+}
+
+class _ClockWidgetState extends State<ClockWidget> {
+  Timer? _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    return DeckCard(
+      t: t,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${two(_now.hour)}:${two(_now.minute)}',
+                style: t.ts(54, w: FontWeight.w700, tabular: true, height: 1.1),
+              ),
+            ),
+          ),
+          Text(
+            '${_weekdays[_now.weekday - 1]}, ${two(_now.day)}/${two(_now.month)}',
+            style: t.ts(13, color: t.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: CPU
+
+class CpuWidget extends StatelessWidget {
+  const CpuWidget({
+    super.key,
+    required this.t,
+    required this.load,
+    required this.history,
+  });
+
+  final DeckTheme t;
+  final double load;
+  final List<double> history;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = t.heat(load);
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: 'CPU ${load.round()} phần trăm',
+      child: DeckCard(
+        t: t,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionLabel('CPU', t: t),
+            const SizedBox(height: 4),
+            Expanded(
+              flex: 3,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BigValue(
+                    t: t, value: load.round().toString(), unit: '%', color: color),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Sparkline(data: history, color: color, maxY: 100),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: RAM
+
+class RamWidget extends StatelessWidget {
+  const RamWidget({super.key, required this.t, required this.stats});
+
+  final DeckTheme t;
+  final Stats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = stats.ramPct;
+    final color = t.heat(pct);
+    final used = stats.ramUsedGb.toStringAsFixed(1);
+    final total = stats.ramTotalGb.toStringAsFixed(0);
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: 'RAM ${pct.round()} phần trăm, $used trên $total gigabyte',
+      child: DeckCard(
+        t: t,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SectionLabel('RAM', t: t),
+                Text(
+                  '$used / $total GB',
+                  style: t.ts(12, w: FontWeight.w600, tabular: true),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BigValue(
+                    t: t, value: pct.round().toString(), unit: '%', color: color),
+              ),
+            ),
+            BarMeter(t: t, value: pct, color: color),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: ổ đĩa
+
+class DisksWidget extends StatelessWidget {
+  const DisksWidget({super.key, required this.t, required this.disks});
+
+  final DeckTheme t;
+  final List<DiskInfo> disks;
+
+  @override
+  Widget build(BuildContext context) {
+    return DeckCard(
+      t: t,
+      padding: const EdgeInsets.all(14),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          // Mỗi ổ cao khoảng 38px, phần tiêu đề khoảng 24px; cả hai nở ra theo cỡ chữ người dùng.
+          final s = math.max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
+          final n = math.max(1, ((c.maxHeight - 24 * s) / (38 * s)).floor());
+          final shown = disks.take(n).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionLabel('Ổ đĩa', t: t),
+              const SizedBox(height: 10),
+              if (shown.isEmpty)
+                Text('Chưa có dữ liệu', style: t.ts(12, color: t.muted)),
+              for (final d in shown)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              d.label.isEmpty ? d.name : '${d.name} ${d.label}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.ts(12, color: t.muted),
+                            ),
+                          ),
+                          Text(
+                            '${d.pct.round()}%',
+                            style: t.ts(12, w: FontWeight.w600, tabular: true),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      BarMeter(
+                        t: t,
+                        value: d.pct,
+                        color: d.pct >= 90 ? t.hot : t.accent,
+                        height: 6,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: mạng
+
+class NetWidget extends StatelessWidget {
+  const NetWidget({
+    super.key,
+    required this.t,
+    required this.down,
+    required this.up,
+    required this.history,
+  });
+
+  final DeckTheme t;
+  final double down, up;
+  final List<double> history;
+
+  Widget _row(String k, double v) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(k, style: t.ts(13, color: t.muted)),
+        Text(
+          '${v.toStringAsFixed(1)} Mbps',
+          style: t.ts(13, w: FontWeight.w600, tabular: true),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DeckCard(
+      t: t,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel('Mạng', t: t),
+          const SizedBox(height: 8),
+          _row('Tải xuống', down),
+          const SizedBox(height: 4),
+          _row('Tải lên', up),
+          const SizedBox(height: 6),
+          Expanded(child: Sparkline(data: history, color: t.accent2)),
+        ],
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: media
+
+class MediaWidget extends StatelessWidget {
+  const MediaWidget({
+    super.key,
+    required this.t,
+    required this.media,
+    required this.onAction,
+  });
+
+  final DeckTheme t;
+  final MediaInfo media;
+  final void Function(String id) onAction;
+
+  Widget _art(double? size) {
+    // Chỗ giữ cho ảnh bìa (sẽ lấy từ SMTC sau): phẳng, trung tính, không tranh màu với số liệu.
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(t.radius - 4),
+        color: t.track,
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) => Icon(
+          Icons.music_note_rounded,
+          size: math.min(c.maxWidth, c.maxHeight) * 0.4,
+          color: t.muted,
+        ),
+      ),
+    );
+  }
+
+  Widget _controls() {
+    final enabled = media.available;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Bài trước',
+          onPressed: enabled ? () => onAction('media.prev') : null,
+          iconSize: 34,
+          color: t.text,
+          icon: const Icon(Icons.skip_previous_rounded),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filled(
+          tooltip: media.playing ? 'Tạm dừng' : 'Phát',
+          onPressed: enabled ? () => onAction('media.playpause') : null,
+          iconSize: 36,
+          style: IconButton.styleFrom(
+            backgroundColor: t.accent,
+            foregroundColor: t.onAccent,
+            fixedSize: const Size(64, 64),
+          ),
+          icon: Icon(
+            media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip: 'Bài sau',
+          onPressed: enabled ? () => onAction('media.next') : null,
+          iconSize: 34,
+          color: t.text,
+          icon: const Icon(Icons.skip_next_rounded),
+        ),
+      ],
+    );
+  }
+
+  Widget _progress() {
+    final frac = media.dur > 0 ? media.pos / media.dur * 100 : 0.0;
+    return Row(
+      children: [
+        SizedBox(
+          width: 40,
+          child: Text(
+            mmss(media.pos),
+            style: t.ts(12, color: t.muted, tabular: true),
+          ),
+        ),
+        Expanded(child: BarMeter(t: t, value: frac, color: t.accent, height: 6)),
+        SizedBox(
+          width: 40,
+          child: Text(
+            mmss(media.dur),
+            textAlign: TextAlign.right,
+            style: t.ts(12, color: t.muted, tabular: true),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _titleBlock({required double titleSize}) {
+    final has = media.available;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SectionLabel(
+          has && media.app.isNotEmpty
+              ? 'Đang phát · ${media.app}'
+              : 'Đang phát',
+          t: t,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          has
+              ? (media.title.isEmpty ? 'Không rõ tên bài' : media.title)
+              : 'Không có nhạc đang phát',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: t.ts(titleSize, w: FontWeight.w700, height: 1.15),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          has
+              ? (media.artist.isEmpty ? '—' : media.artist)
+              : 'Mở Spotify hoặc YouTube trên máy tính',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t.ts(15, color: t.muted),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DeckCard(
+      t: t,
+      padding: const EdgeInsets.all(16),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final wide = c.maxWidth > c.maxHeight * 1.3;
+          if (wide) {
+            final artSize = math.min(c.maxHeight, 240.0);
+            return Row(
+              children: [
+                _art(artSize),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _titleBlock(titleSize: 26),
+                      const SizedBox(height: 16),
+                      _progress(),
+                      const SizedBox(height: 8),
+                      Center(child: _controls()),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: AspectRatio(aspectRatio: 1, child: _art(null)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _titleBlock(titleSize: 18),
+              ),
+              const SizedBox(height: 6),
+              _controls(),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trang điều khiển media</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{border:0;font:inherit;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+button:disabled{cursor:default;filter:none}
+</style>
+</helmet>
+<div style="width: 844px; height: 390px; box-sizing: border-box; padding: 10px 20px; display: flex; flex-direction: column; gap: 8px; background: {{t.bg}}; color: {{t.text}}; font-family: {{t.font}}; overflow: hidden">
+
+  <div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px">
+
+    <div style="display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; padding: 12px; background: {{t.card}}; border: 1px solid {{t.border}}; border-radius: {{t.radius}}; backdrop-filter: {{t.blur}}; min-height: 0; min-width: 0">
+      <div style="display: flex; gap: 10px; align-items: stretch">
+        <div style="width: 120px; height: 120px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: {{cur.art}}; color: #ffffff">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; justify-content: space-between; min-width: 0; flex: 1">
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 12px; font-weight: 600; color: {{t.muted}}">Đang phát</span>
+            <span style="font-size: 16px; font-weight: 700; line-height: 1.15">{{cur.title}}</span>
+            <span style="font-size: 12px; color: {{t.muted}}">{{cur.artist}}</span>
+          </div>
+          <div style="display: flex; justify-content: flex-end">
+            <button type="button" aria-label="Thích bài hát" aria-pressed="{{liked}}" onClick="{{toggleLike}}" style="width: 44px; height: 44px; border-radius: 50%; background: transparent; color: {{likeColor}}; display: flex; align-items: center; justify-content: center">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="{{likeFill}}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 6px">
+        <span style="font-size: 11px; color: {{t.muted}}; font-variant-numeric: tabular-nums; width: 30px; text-align: right">{{posText}}</span>
+        <div style="flex: 1; height: 5px; border-radius: 99px; background: {{t.track}}; overflow: hidden">
+          <div style="height: 100%; border-radius: 99px; background: {{t.accent}}; width: {{posW}}"></div>
+        </div>
+        <span style="font-size: 11px; color: {{t.muted}}; font-variant-numeric: tabular-nums; width: 30px">{{durText}}</span>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <button type="button" aria-label="Phát ngẫu nhiên" aria-pressed="{{shuffle}}" onClick="{{toggleShuffle}}" style="width: 44px; height: 44px; border-radius: 50%; background: transparent; color: {{shuffleColor}}; display: flex; align-items: center; justify-content: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+        </button>
+        <button type="button" aria-label="Bài trước" onClick="{{prev}}" style="width: 44px; height: 44px; border-radius: 50%; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"></path></svg>
+        </button>
+        <button type="button" aria-label="Phát hoặc tạm dừng" onClick="{{togglePlay}}" style="width: 52px; height: 52px; border-radius: 50%; background: {{t.accent}}; color: {{t.onAccent}}; display: flex; align-items: center; justify-content: center">
+          <sc-if value="{{playing}}" hint-placeholder-val="{{ true }}">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"></path></svg>
+          </sc-if>
+          <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>
+          </sc-if>
+        </button>
+        <button type="button" aria-label="Bài tiếp" onClick="{{next}}" style="width: 44px; height: 44px; border-radius: 50%; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5l11 7L4 19z"></path></svg>
+        </button>
+        <button type="button" aria-label="Lặp danh sách" aria-pressed="{{repeat}}" onClick="{{toggleRepeat}}" style="width: 44px; height: 44px; border-radius: 50%; background: transparent; color: {{repeatColor}}; display: flex; align-items: center; justify-content: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"></path></svg>
+        </button>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 2px; margin-top: auto">
+        <button type="button" aria-label="Tắt tiếng" aria-pressed="{{muted}}" onClick="{{toggleMute}}" style="width: 44px; height: 44px; border-radius: 50%; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center; flex: none">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"></path><sc-if value="{{muted}}" hint-placeholder-val="{{ false }}"><path d="m22 9-6 6M16 9l6 6"></path></sc-if><sc-if value="{{notMuted}}" hint-placeholder-val="{{ true }}"><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"></path></sc-if></svg>
+        </button>
+        <button type="button" aria-label="Giảm âm lượng" onClick="{{volDown}}" style="width: 32px; height: 44px; background: transparent; color: {{t.text}}; font-size: 20px; font-weight: 700; flex: none">−</button>
+        <div style="flex: 1; height: 5px; border-radius: 99px; background: {{t.track}}; overflow: hidden">
+          <div style="height: 100%; border-radius: 99px; background: {{t.accent2}}; width: {{volW}}"></div>
+        </div>
+        <button type="button" aria-label="Tăng âm lượng" onClick="{{volUp}}" style="width: 32px; height: 44px; background: transparent; color: {{t.text}}; font-size: 20px; font-weight: 700; flex: none">+</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; padding: 12px 10px 4px; background: {{t.card}}; border: 1px solid {{t.border}}; border-radius: {{t.radius}}; backdrop-filter: {{t.blur}}; min-height: 0; min-width: 0">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px">
+        <span style="font-size: 12px; font-weight: 600; color: {{t.muted}}">Danh sách</span>
+        <span style="font-size: 11px; color: {{t.muted}}">{{count}} bài · mẫu</span>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
+        <sc-for list="{{tracks}}" as="r" hint-placeholder-count="6">
+          <button type="button" aria-label="{{r.label}}" aria-pressed="{{r.active}}" onClick="{{r.pick}}" style="height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px; border-radius: 10px; text-align: left; background: {{r.bg}}; color: {{t.text}}">
+            <span style="width: 18px; flex: none; text-align: center; font-size: 12px; color: {{t.muted}}; font-variant-numeric: tabular-nums">
+              <sc-if value="{{r.active}}" hint-placeholder-val="{{ false }}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="{{t.accent}}" aria-hidden="true" style="display: block; margin: 0 auto"><rect x="3" y="10" width="4" height="11" rx="1"></rect><rect x="10" y="3" width="4" height="18" rx="1"></rect><rect x="17" y="8" width="4" height="13" rx="1"></rect></svg>
+              </sc-if>
+              <sc-if value="{{r.inactive}}" hint-placeholder-val="{{ true }}">{{r.n}}</sc-if>
+            </span>
+            <span style="width: 26px; height: 26px; flex: none; border-radius: 6px; background: {{r.art}}"></span>
+            <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
+              <span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{r.titleColor}}">{{r.title}}</span>
+              <span style="font-size: 11px; color: {{t.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.artist}}</span>
+            </span>
+            <span style="font-size: 11px; color: {{t.muted}}; font-variant-numeric: tabular-nums">{{r.dur}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; padding: 12px 10px 4px; background: {{t.card}}; border: 1px solid {{t.border}}; border-radius: {{t.radius}}; backdrop-filter: {{t.blur}}; min-height: 0; min-width: 0">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px">
+        <span style="font-size: 12px; font-weight: 600; color: {{t.muted}}">Lời bài hát</span>
+        <span style="font-size: 11px; color: {{t.muted}}">Bấm dòng để tua</span>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
+        <sc-for list="{{lines}}" as="l" hint-placeholder-count="6">
+          <button type="button" onClick="{{l.seek}}" style="height: 44px; flex: none; display: flex; align-items: center; padding: 0 6px; background: transparent; text-align: left; overflow: hidden; line-height: 1.15; font-size: {{l.size}}; font-weight: {{l.weight}}; color: {{l.color}}">{{l.text}}</button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="height: 52px; flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; padding: 0 4px; background: {{t.card}}; border: 1px solid {{t.border}}; border-radius: {{t.radius}}; backdrop-filter: {{t.blur}}">
+    <a href="Main.dc.html" style="height: 44px; padding: 0 14px; border-radius: 99px; display: flex; align-items: center; font-size: 13px; font-weight: 600; text-decoration: none; color: {{t.text}}; box-sizing: border-box; border: 1px solid {{t.border}}">Hệ thống</a>
+    <span style="height: 44px; padding: 0 14px; border-radius: 99px; display: flex; align-items: center; font-size: 13px; font-weight: 700; background: {{t.accent}}; color: {{t.onAccent}}">Media</span>
+    <button type="button" disabled style="height: 44px; padding: 0 14px; border-radius: 99px; font-size: 13px; font-weight: 600; background: transparent; color: {{t.muted}}; border: 1px dashed {{t.border}}">Discord</button>
+    <button type="button" disabled style="height: 44px; padding: 0 14px; border-radius: 99px; font-size: 13px; font-weight: 600; background: transparent; color: {{t.muted}}; border: 1px dashed {{t.border}}">OBS</button>
+    <div style="flex: 1"></div>
+    <button type="button" aria-label="Đổi giao diện" onClick="{{nextTheme}}" style="height: 44px; padding: 0 14px; border-radius: 99px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; background: transparent; color: {{t.text}}; border: 1px solid {{t.border}}">
+      {{t.name}}
+    </button>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"glass","options":["glass","cozy"],"section":"Giao diện"},"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    this.timer = setInterval(() => this.tick(), 1000);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+  library() {
+    return [
+      { title: 'Sóng Chiều', artist: 'Minh Hạ', dur: 168, c: ['#3a7bd5', '#00d2ff'], lyrics: [
+        [0, '(Nhạc dạo)'], [12, 'Chiều rơi chậm trên mặt nước'], [28, 'Con sóng nhỏ gõ vào bờ cát'], [44, 'Ta đứng đây không nói gì thêm'],
+        [60, 'Để gió mang lời đi thật xa'], [78, 'Nếu ngày mai ta còn nhớ'], [96, 'Thì sóng sẽ kể thay ta nghe'],
+        [114, 'Chiều rơi chậm trên mặt nước'], [134, 'Và ta thôi không đếm thời gian'], [152, '(Kết)'] ] },
+      { title: 'Phố Không Tên', artist: 'Bạch Dương', dur: 185, c: ['#f7971e', '#d4145a'], lyrics: [
+        [0, '(Nhạc dạo)'], [14, 'Đèn vàng kéo dài con phố vắng'], [32, 'Tiếng xe xa tan vào đêm muộn'], [50, 'Ta đi qua những ngã tư quen'],
+        [68, 'Chẳng cần biết mình sẽ về đâu'], [88, 'Phố không tên, tim không địa chỉ'], [108, 'Chỉ cần bước là con đường mở'],
+        [130, 'Phố không tên, đêm còn rất dài'], [152, 'Ta cứ đi cho đến khi sáng'], [174, '(Kết)'] ] },
+      { title: 'Nhịp Tim Neon', artist: 'Kỳ Lân', dur: 150, c: ['#8e2de2', '#ff2e93'], lyrics: [
+        [0, '(Nhạc dạo)'], [10, 'Ánh neon nhảy trên kính xe'], [24, 'Nhịp bass đập cùng nhịp tim'], [38, 'Thành phố thức giấc lúc nửa đêm'],
+        [52, 'Mình chạy cùng ánh sáng xanh'], [68, 'Cho tôi thêm một bản nhạc nữa'], [84, 'Đừng tắt đèn vội, đêm còn dài'],
+        [100, 'Nhịp tim neon, bật hết cỡ'], [118, 'Cứ sáng lên, sáng đến khi hết đêm'], [140, '(Kết)'] ] },
+      { title: 'Gió Cuối Hè', artist: 'Thu Vân', dur: 202, c: ['#11998e', '#a8e063'], lyrics: [
+        [0, '(Nhạc dạo)'], [16, 'Lá đổi màu sau một đêm mưa'], [36, 'Tiếng ve cuối cùng im lặng'], [56, 'Gió cuối hè thổi qua vai áo'],
+        [78, 'Mang theo mùi của ngày đã cũ'], [100, 'Ta giữ lại chút nắng trong tay'], [124, 'Cho mùa sau đỡ lạnh hơn'],
+        [148, 'Gió cuối hè, xin ở lại thêm'], [174, 'Một chút thôi rồi hãy đi'], [194, '(Kết)'] ] },
+      { title: 'Bản Thảo Cuối', artist: 'Đức An', dur: 175, c: ['#434343', '#c9a227'], lyrics: [
+        [0, '(Nhạc dạo)'], [12, 'Trang giấy trắng và cây bút cạn'], [30, 'Câu chữ chạy theo hơi thở'], [48, 'Mỗi dòng viết là một lần sửa'],
+        [66, 'Mỗi lần xoá lại thấy rõ hơn'], [86, 'Bản thảo cuối, chưa trọn vẹn'], [106, 'Nhưng đủ thật để mình gửi đi'],
+        [128, 'Ai đọc được thì đọc giúp tôi'], [150, 'Phần còn lại, để ngày mai'], [168, '(Kết)'] ] },
+      { title: 'Cuối Tuần Nhẹ Tênh', artist: 'Lam Phương Anh', dur: 160, c: ['#ee9ca7', '#ffdde1'], lyrics: [
+        [0, '(Nhạc dạo)'], [10, 'Sáng thứ bảy không có báo thức'], [26, 'Ly cà phê nguội bên cửa sổ'], [42, 'Không việc gấp, không tin nhắn'],
+        [58, 'Chỉ có nắng và vài trang sách'], [76, 'Cuối tuần nhẹ tênh như mây'], [96, 'Ta cho phép mình chậm lại'],
+        [116, 'Cuối tuần nhẹ tênh như mây'], [136, 'Mai tính tiếp, hôm nay thôi'], [154, '(Kết)'] ] }
+    ];
+  }
+  themes() {
+    return {
+      glass: { name: 'Glass', bg: 'radial-gradient(900px 400px at 15% 0%, #2b2368 0%, transparent 60%), radial-gradient(800px 400px at 95% 100%, #0c4a66 0%, transparent 60%), #0c1228', card: 'rgba(255,255,255,0.08)', border: 'rgba(255,255,255,0.16)', track: 'rgba(255,255,255,0.14)', text: '#f2f5ff', muted: '#aab5d3', accent: '#5ee0ff', accent2: '#b08cff', onAccent: '#07101a', hi: 'rgba(255,255,255,0.10)', font: "'Space Grotesk', system-ui, sans-serif", radius: '16px', blur: 'blur(14px)' },
+      cozy: { name: 'Cozy', bg: '#f1eadc', card: '#fbf7ef', border: '#dccdb3', track: '#e6dcc8', text: '#2b2116', muted: '#6a5a46', accent: '#1f7a6d', accent2: '#c0662a', onAccent: '#ffffff', hi: 'rgba(31,122,109,0.12)', font: "'Space Grotesk', system-ui, sans-serif", radius: '14px', blur: 'none' }
+    };
+  }
+  st() {
+    const base = { idx: 0, pos: 52, playing: true, vol: 70, muted: false, shuffle: false, repeat: true, liked: {} };
+    return Object.assign(base, this.state || {});
+  }
+  advance(s, dir) {
+    const n = this.library().length;
+    let idx = s.idx;
+    if (dir > 0 && s.shuffle && n > 1) {
+      while (idx === s.idx) idx = Math.floor(Math.random() * n);
+    } else {
+      idx = (s.idx + dir + n) % n;
+    }
+    return idx;
+  }
+  tick() {
+    const s = this.st();
+    if (!s.playing) return;
+    const lib = this.library();
+    const pos = s.pos + 1;
+    if (pos >= lib[s.idx].dur) {
+      if (!s.repeat && s.idx === lib.length - 1 && !s.shuffle) {
+        this.setState({ playing: false, pos: 0 });
+      } else {
+        this.setState({ idx: this.advance(s, 1), pos: 0 });
+      }
+    } else {
+      this.setState({ pos: pos });
+    }
+  }
+  renderVals() {
+    const s = this.st();
+    const lib = this.library();
+    const themes = this.themes();
+    const keys = Object.keys(themes);
+    const key = s.theme || this.props.theme || 'glass';
+    const T = themes[key] || themes.glass;
+    const cur = lib[s.idx];
+    const pad = (n) => String(n).padStart(2, '0');
+    const mmss = (sec) => Math.floor(sec / 60) + ':' + pad(sec % 60);
+    const art = (c) => 'linear-gradient(135deg, ' + c[0] + ', ' + c[1] + ')';
+
+    const tracks = lib.map((tr, i) => {
+      const on = i === s.idx;
+      return {
+        n: i + 1, title: tr.title, artist: tr.artist, dur: mmss(tr.dur), art: art(tr.c), active: on, inactive: !on,
+        bg: on ? T.hi : 'transparent', titleColor: on ? T.accent : T.text,
+        label: 'Phát ' + tr.title + ' của ' + tr.artist,
+        pick: () => this.setState({ idx: i, pos: 0, playing: true })
+      };
+    });
+
+    let ci = 0;
+    cur.lyrics.forEach((ln, i) => { if (ln[0] <= s.pos) ci = i; });
+    const lines = [];
+    for (let k = -1; k <= 4; k++) {
+      const i = ci + k;
+      const ln = cur.lyrics[i];
+      const isCur = k === 0;
+      lines.push({
+        text: ln ? ln[1] : ' ',
+        size: isCur ? '18px' : '14px',
+        weight: isCur ? 700 : 500,
+        color: isCur ? T.accent : (k === -1 ? T.muted : T.text),
+        seek: () => { if (ln) this.setState({ pos: ln[0] }); }
+      });
+    }
+
+    const vol = s.muted ? 0 : s.vol;
+    const liked = !!s.liked[s.idx];
+
+    return {
+      t: T,
+      cur: { title: cur.title, artist: cur.artist, art: art(cur.c) },
+      tracks: tracks, count: lib.length, lines: lines,
+      nextTheme: () => this.setState({ theme: keys[(keys.indexOf(key) + 1) % keys.length] }),
+      posText: mmss(s.pos), durText: mmss(cur.dur), posW: ((s.pos / cur.dur) * 100).toFixed(1) + '%',
+      playing: s.playing, paused: !s.playing,
+      togglePlay: () => this.setState({ playing: !s.playing }),
+      prev: () => (s.pos > 4 ? this.setState({ pos: 0 }) : this.setState({ idx: this.advance(s, -1), pos: 0 })),
+      next: () => this.setState({ idx: this.advance(s, 1), pos: 0, playing: true }),
+      shuffle: s.shuffle, shuffleColor: s.shuffle ? T.accent : T.muted,
+      toggleShuffle: () => this.setState({ shuffle: !s.shuffle }),
+      repeat: s.repeat, repeatColor: s.repeat ? T.accent : T.muted,
+      toggleRepeat: () => this.setState({ repeat: !s.repeat }),
+      liked: liked, likeFill: liked ? 'currentColor' : 'none', likeColor: liked ? T.accent2 : T.muted,
+      toggleLike: () => { const m = Object.assign({}, s.liked); m[s.idx] = !m[s.idx]; this.setState({ liked: m }); },
+      muted: s.muted, notMuted: !s.muted,
+      toggleMute: () => this.setState({ muted: !s.muted }),
+      volDown: () => this.setState({ vol: Math.max(0, s.vol - 10), muted: false }),
+      volUp: () => this.setState({ vol: Math.min(100, s.vol + 10), muted: false }),
+      volW: vol + '%'
+    };
+  }
+}
+</script>
+</body>
+</html>

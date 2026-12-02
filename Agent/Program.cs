@@ -1,0 +1,113 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using DeckAgent;
+using Microsoft.Extensions.Logging;
+
+Console.OutputEncoding = Encoding.UTF8;
+
+// Chương trình khác đang giữ cổng thì dừng ngay, kẻo điện thoại nói chuyện nhầm với nó.
+if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == DeckServer.Port))
+{
+    Console.WriteLine($"Cổng {DeckServer.Port} đang bị chương trình khác dùng. Tắt chương trình đó (hoặc DeckAgent đang chạy sẵn) rồi chạy lại.");
+    return 1;
+}
+
+var cfg = AppConfig.LoadOrCreate();
+var hub = new Hub();
+var layout = new LayoutStore();
+var media = new MediaController();
+var sampler = new Sampler(hub, media);
+var server = new DeckServer(cfg, hub, layout, sampler, media);
+
+var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(o => o.ListenAnyIP(DeckServer.Port));
+builder.Logging.SetMinimumLevel(LogLevel.Warning);
+
+var app = builder.Build();
+
+// Studio và API chỉ dành cho chính máy này (điện thoại trong mạng LAN không mở được).
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path;
+    var local = ctx.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
+    if (!local && !path.StartsWithSegments("/ws") && path != "/")
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
+
+app.UseWebSockets();
+app.UseStaticFiles(); // wwwroot/studio.html, studio.css, studio.js
+app.MapGet("/", () => "DeckAgent đang chạy");
+app.Map("/ws", async context => await server.HandleAsync(context));
+
+var api = app.MapGroup("/api").AddEndpointFilter(async (ctx, next) =>
+{
+    var sent = Encoding.UTF8.GetBytes(ctx.HttpContext.Request.Headers["X-Studio-Token"].ToString());
+    var want = Encoding.UTF8.GetBytes(cfg.StudioToken);
+    if (!CryptographicOperations.FixedTimeEquals(sent, want)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    return await next(ctx);
+});
+
+api.MapGet("/layout", () => Results.Text(layout.Raw(), "application/json; charset=utf-8"));
+
+api.MapPut("/layout", async (HttpRequest req) =>
+{
+    if (req.ContentLength is > 512 * 1024) return Results.BadRequest(new { error = "Layout quá lớn." });
+    using var reader = new StreamReader(req.Body, Encoding.UTF8);
+    var text = await reader.ReadToEndAsync();
+    var error = LayoutStore.Validate(text);
+    if (error != null) return Results.BadRequest(new { error });
+    layout.Save(text);
+    return Results.Ok(new { ok = true });
+});
+
+api.MapGet("/status", () => new
+{
+    machine = Environment.MachineName,
+    port = DeckServer.Port,
+    code = cfg.Code,
+    ips = LocalIps().Select(x => new { ip = x.Ip, nic = x.Nic }),
+    phones = hub.Remotes,
+    layoutPath = AppConfig.LayoutPath
+});
+
+layout.Watch(hub);
+_ = sampler.RunAsync(app.Lifetime.ApplicationStopping);
+
+PrintBanner();
+app.Run();
+return 0;
+
+static List<(string Ip, string Nic)> LocalIps()
+{
+    var list = new List<(string, string)>();
+    foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+    {
+        if (nic.OperationalStatus != OperationalStatus.Up) continue;
+        if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+        foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+        {
+            if (ua.Address.AddressFamily == AddressFamily.InterNetwork) list.Add((ua.Address.ToString(), nic.Name));
+        }
+    }
+    return list;
+}
+
+void PrintBanner()
+{
+    Console.WriteLine("==================== DeckAgent ====================");
+    Console.WriteLine($"  Mã ghép đôi : {cfg.Code}");
+    Console.WriteLine($"  Cổng        : {DeckServer.Port}");
+    Console.WriteLine("  Địa chỉ IP của máy tính (nhập vào app điện thoại):");
+    foreach (var (ip, nic) in LocalIps()) Console.WriteLine($"    {ip,-16} ({nic})");
+    Console.WriteLine($"  Layout      : {AppConfig.LayoutPath}");
+    Console.WriteLine("  Studio (chỉnh layout, Ctrl + bấm để mở):");
+    Console.WriteLine($"    http://localhost:{DeckServer.Port}/studio.html#k={cfg.StudioToken}");
+    Console.WriteLine("====================================================");
+}
