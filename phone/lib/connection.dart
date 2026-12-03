@@ -283,8 +283,8 @@ class Connection extends ChangeNotifier {
 
   // ------------------------------------------------------------ Gửi lệnh
 
-  /// value: số giây khi tua (media.seek), 0..100 khi đặt âm lượng (media.volume).
-  void sendAction(String id, [num? value]) {
+  /// value: số giây khi tua (media.seek), 0..100 khi đặt âm lượng (media.volume), tên bài (spotify.skip).
+  void sendAction(String id, [Object? value]) {
     if (status != ConnStatus.connected) return;
     _ch?.sink.add(jsonEncode({'type': 'action', 'id': id, 'value': ?value}));
   }

@@ -8,14 +8,16 @@ using Microsoft.Extensions.Logging;
 
 Console.OutputEncoding = Encoding.UTF8;
 
+// Tự kiểm tra (chỉ chạy ở bản Debug; sai thì dừng ngay với thông báo).
+Lyrics.SelfTest();
+SpotifyLink.SelfTest();
+
 // Chương trình khác đang giữ cổng thì dừng ngay, kẻo điện thoại nói chuyện nhầm với nó.
 if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == DeckServer.Port))
 {
     Console.WriteLine($"Cổng {DeckServer.Port} đang bị chương trình khác dùng. Tắt chương trình đó (hoặc DeckAgent đang chạy sẵn) rồi chạy lại.");
     return 1;
 }
-
-Lyrics.SelfTest(); // chỉ chạy ở bản Debug
 
 var cfg = AppConfig.LoadOrCreate();
 var hub = new Hub();

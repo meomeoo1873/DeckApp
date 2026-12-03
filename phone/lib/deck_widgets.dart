@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import 'connection.dart';
 import 'models.dart';
@@ -41,8 +42,8 @@ Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
       return QueueWidget(
         t: t,
         queue: c.queue,
-        mediaTitle: c.media.title,
-        onPick: (n) => c.sendAction('spotify.skip', n),
+        // Gửi tên bài, không gửi số thứ tự: agent tìm lại trong hàng chờ mới nhất nên không nhảy nhầm bài.
+        onPick: (title) => c.sendAction('spotify.skip', title),
       );
     case 'temps':
       return TempsWidget(t: t, cpu: c.stats.cpuTemp, gpu: c.stats.gpuTemp);
@@ -440,14 +441,12 @@ class QueueWidget extends StatelessWidget {
     super.key,
     required this.t,
     required this.queue,
-    required this.mediaTitle,
     required this.onPick,
   });
 
   final DeckTheme t;
   final QueueInfo queue;
-  final String mediaTitle;
-  final void Function(int n) onPick; // phát bài thứ n trong hàng chờ (1 = bài kế tiếp)
+  final void Function(String title) onPick; // phát bài này trong hàng chờ
 
   Widget _row(QueueItem q, {required bool now, required int n}) {
     final row = Container(
@@ -489,7 +488,7 @@ class QueueWidget extends StatelessWidget {
       button: true,
       label: 'Phát ${q.title}',
       excludeSemantics: true,
-      child: InkWell(borderRadius: BorderRadius.circular(10), onTap: () => onPick(n), child: row),
+      child: InkWell(borderRadius: BorderRadius.circular(10), onTap: () => onPick(q.title), child: row),
     );
   }
 
@@ -555,6 +554,7 @@ class _LyricsWidgetState extends State<LyricsWidget> {
   @override
   void dispose() {
     _tick.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -564,6 +564,7 @@ class _LyricsWidgetState extends State<LyricsWidget> {
       );
 
   // Mỗi dòng một khóa để cuộn tới đúng dòng đang hát (dòng dài cao hơn dòng ngắn).
+  final ScrollController _scroll = ScrollController();
   List<GlobalKey> _keys = const [];
   List<String>? _keysFor;
   int _shown = -2;
@@ -579,15 +580,19 @@ class _LyricsWidgetState extends State<LyricsWidget> {
     if (cur != _shown) {
       _shown = cur;
       // Cuộn sau khi vẽ xong: dòng đang hát nằm khoảng 1/4 từ trên xuống, vẫn thấy dòng vừa qua.
+      // Chỉ cuộn khung lời của chính ô này. Không dùng Scrollable.ensureVisible: hàm đó cuộn cả
+      // khung vuốt đổi trang bọc ngoài, làm cả trang trượt ngang.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _keys.isEmpty ? null : _keys[math.max(0, cur)].currentContext;
-        if (ctx != null && ctx.mounted) {
-          Scrollable.ensureVisible(ctx,
-              alignment: 0.25, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
-        }
+        final ro = _keys.isEmpty ? null : _keys[math.max(0, cur)].currentContext?.findRenderObject();
+        if (ro == null || !ro.attached || !_scroll.hasClients) return;
+        final p = _scroll.position;
+        final target = RenderAbstractViewport.of(ro).getOffsetToReveal(ro, 0.25).offset;
+        _scroll.animateTo(target.clamp(p.minScrollExtent, p.maxScrollExtent),
+            duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
       });
     }
     return SingleChildScrollView(
+      controller: _scroll,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

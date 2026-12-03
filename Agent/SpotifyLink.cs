@@ -103,16 +103,31 @@ public sealed class SpotifyLink
         return j;
     }
 
+    // Vòng hỏi 3 giây và lệnh từ điện thoại chạy song song: chỉ cho một luồng gia hạn một lúc.
+    // Nếu hai luồng cùng gửi một refresh token cũ, lần thứ hai có thể bị invalid_grant và mất liên kết.
+    private readonly SemaphoreSlim _tokenLock = new(1, 1);
+
     private async Task<bool> EnsureTokenAsync()
     {
         if (!Linked) return false;
         if (_accessToken.Length > 0 && DateTime.UtcNow < _accessExpires) return true;
-        return await TokenAsync(new()
+        await _tokenLock.WaitAsync();
+        try
         {
-            ["grant_type"] = "refresh_token",
-            ["refresh_token"] = _cfg.SpotifyRefreshToken,
-            ["client_id"] = _cfg.SpotifyClientId,
-        }) != null;
+            // Luồng kia có thể vừa gia hạn xong trong lúc mình chờ.
+            if (_accessToken.Length > 0 && DateTime.UtcNow < _accessExpires) return true;
+            if (!Linked) return false;
+            return await TokenAsync(new()
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = _cfg.SpotifyRefreshToken,
+                ["client_id"] = _cfg.SpotifyClientId,
+            }) != null;
+        }
+        finally
+        {
+            _tokenLock.Release();
+        }
     }
 
     private async Task<JsonElement?> GetAsync(string path)
@@ -134,6 +149,7 @@ public sealed class SpotifyLink
     public async Task<bool> PollAsync()
     {
         if (!await EnsureTokenAsync()) return false;
+        Error = ""; // lỗi cũ (mất mạng thoáng qua...) tự mất; GetAsync bên dưới ghi lại nếu vẫn lỗi
 
         var player = await GetAsync("me/player");
         Volume = player is { } p && p.TryGetProperty("device", out var dev) &&
@@ -190,13 +206,34 @@ public sealed class SpotifyLink
         }
     }
 
-    /// <summary>
-    /// Phát bài thứ n trong hàng chờ (1 = bài kế tiếp). Spotify không có lệnh "nhảy tới bài trong hàng chờ",
-    /// nên bấm "bài sau" n lần: giữ nguyên danh sách và thứ tự người dùng đang thấy. Trả về true nếu hàng chờ đổi.
-    /// </summary>
-    public async Task<bool> SkipToAsync(int n)
+    /// <summary>Vị trí (1 = bài kế tiếp) của bài có tên này trong hàng chờ; 0 nếu không có.</summary>
+    public static int FindInQueue(IEnumerable<string?> nextTitles, string title) =>
+        nextTitles.Select((t, i) => (t, i)).FirstOrDefault(x => x.t == title, (null, -1)).Item2 + 1;
+
+    [System.Diagnostics.Conditional("DEBUG")]
+    public static void SelfTest()
     {
-        if (n is < 1 or > 20 || !await EnsureTokenAsync()) return false;
+        System.Diagnostics.Debug.Assert(FindInQueue(["A", "B", "C"], "A") == 1, "bài kế tiếp phải là 1");
+        System.Diagnostics.Debug.Assert(FindInQueue(["A", "B", "B"], "B") == 2, "trùng tên: lấy bài gần nhất");
+        System.Diagnostics.Debug.Assert(FindInQueue(["A", "B"], "Z") == 0, "không có bài: 0");
+        System.Diagnostics.Debug.Assert(FindInQueue([], "A") == 0, "hàng chờ rỗng: 0");
+    }
+
+    /// <summary>
+    /// Phát bài có tên này trong hàng chờ. Spotify không có lệnh "nhảy tới bài trong hàng chờ",
+    /// nên bấm "bài sau" đủ số lần: giữ nguyên danh sách và thứ tự. Vị trí tính theo hàng chờ đọc lại ngay lúc này,
+    /// không theo danh sách điện thoại đang thấy (cũ tới 3 giây): bấm hai lần hay bài vừa hết đều không nhảy nhầm.
+    /// Trả về true nếu hàng chờ đổi.
+    /// </summary>
+    public async Task<bool> SkipToAsync(string title)
+    {
+        if (!await EnsureTokenAsync()) return false;
+        var queue = await GetAsync("me/player/queue");
+        var titles = queue is { } q && q.TryGetProperty("queue", out var list)
+            ? list.EnumerateArray().Take(20).Select(e => e.TryGetProperty("name", out var nm) ? nm.GetString() : null)
+            : [];
+        var n = FindInQueue(titles, title);
+        if (n == 0) return false; // bài đã phát hoặc không còn trong hàng chờ: bỏ qua lệnh
         for (var i = 0; i < n; i++)
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.spotify.com/v1/me/player/next");
