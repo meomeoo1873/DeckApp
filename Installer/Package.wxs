@@ -9,7 +9,7 @@
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 
   <!-- UpgradeCode cố định mãi mãi: bản mới cài đè lên bản cũ thay vì cài thành hai bản. -->
-  <Package Name="DeckApp" Manufacturer="DeckApp" Version="!(bind.FileVersion.AgentExe)"
+  <Package Name="DeckApp" Manufacturer="DeckApp" Version="$(var.Version)"
            UpgradeCode="3EAB1764-609B-4F26-9DD3-05A2B45EE0C0" Scope="perMachine">
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of DeckApp is already installed." />
