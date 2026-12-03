@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../connection.dart';
@@ -6,7 +8,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../util.dart';
 
-/// Màn hình chính: các trang vuốt ngang + thanh tab ở dưới.
+/// Màn hình chính: thanh trạng thái ở trên, các trang vuốt ngang, chấm trang ở dưới.
 class DeckScreen extends StatefulWidget {
   const DeckScreen({super.key, required this.conn, required this.t});
 
@@ -22,82 +24,124 @@ class _DeckScreenState extends State<DeckScreen> {
   int _page = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _clock; // khởi động đồng hồ
+  }
+
+  @override
   void dispose() {
+    _clock.cancel();
     _pc.dispose();
     super.dispose();
   }
 
-  Widget _tab(String name, bool on, VoidCallback onTap) {
+  // Đồng hồ trên thanh trạng thái: vẽ lại mỗi 10 giây là đủ (chỉ hiện giờ:phút).
+  late final Timer _clock = Timer.periodic(
+    const Duration(seconds: 10),
+    (_) => setState(() {}),
+  );
+
+  static const _weekdays = [
+    'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật',
+  ];
+
+  /// Thanh trạng thái phía trên: giờ, ngày, máy tính đang nối, đổi theme, ngắt kết nối.
+  Widget _header() {
     final t = widget.t;
-    return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: Semantics(
-        button: true,
-        selected: on,
-        child: Material(
-          color: on ? t.accent : Colors.transparent,
-          shape: const StadiumBorder(),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onTap,
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              child: Text(
-                name,
-                style: t.ts(
-                  14,
-                  w: on ? FontWeight.w700 : FontWeight.w600,
-                  color: on ? t.onAccent : t.muted,
+    final conn = widget.conn;
+    final now = DateTime.now();
+    final date = '${_weekdays[now.weekday - 1]}, ${two(now.day)}/${two(now.month)}';
+    final pc = conn.machine.isEmpty ? 'Máy tính' : conn.machine;
+    return SizedBox(
+      height: 44,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            '${two(now.hour)}:${two(now.minute)}',
+            style: t.ts(26, w: FontWeight.w700, tabular: true, letter: -0.5),
+          ),
+          const SizedBox(width: 10),
+          Text(date, style: t.ts(13, color: t.muted)),
+          const Spacer(),
+          Semantics(
+            label: 'Đã kết nối với $pc${conn.viaUsb ? ' qua cáp USB' : ' qua Wi-Fi'}',
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(color: t.ok, shape: BoxShape.circle),
                 ),
-              ),
+                const SizedBox(width: 6),
+                Text(pc, style: t.ts(13, w: FontWeight.w600)),
+                if (conn.viaUsb) ...[
+                  const SizedBox(width: 6),
+                  Icon(Icons.usb_rounded, size: 16, color: t.muted),
+                ],
+              ],
             ),
           ),
-        ),
+          const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Đổi sang giao diện ${t.next.name}',
+            onPressed: () => conn.setTheme(t.next.key),
+            color: t.muted,
+            iconSize: 20,
+            icon: Icon(t.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+          ),
+          IconButton(
+            tooltip: 'Ngắt kết nối',
+            onPressed: conn.disconnect,
+            color: t.muted,
+            iconSize: 20,
+            icon: const Icon(Icons.link_off_rounded),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _bottomBar(List<PageSpec> pages, int cur) {
+  /// Chấm trang phía dưới. Đổi trang bằng cách vuốt ngang; bấm vào chấm cũng được.
+  Widget _dots(List<PageSpec> pages, int cur) {
     final t = widget.t;
-    // Không bọc thanh tab trong thẻ nữa: tab đang chọn tự nổi bằng màu nhấn.
     return SizedBox(
-      height: 48,
+      height: 20,
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (var i = 0; i < pages.length; i++)
-                    _tab(pages[i].name, i == cur, () {
-                      _pc.animateToPage(
-                        i,
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOut,
-                      );
-                    }),
-                ],
+          for (var i = 0; i < pages.length; i++)
+            Semantics(
+              button: true,
+              selected: i == cur,
+              label: 'Trang ${pages[i].name}',
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _pc.animateToPage(
+                  i,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOut,
+                ),
+                child: SizedBox(
+                  width: 26,
+                  height: 20,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: i == cur ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == cur ? t.accent : t.dot,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Đổi sang giao diện ${t.next.name}',
-            onPressed: () => widget.conn.setTheme(t.next.key),
-            color: t.muted,
-            icon: Icon(
-              t.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Ngắt kết nối',
-            onPressed: widget.conn.disconnect,
-            color: t.muted,
-            icon: const Icon(Icons.link_off_rounded),
-          ),
         ],
       ),
     );
@@ -147,9 +191,11 @@ class _DeckScreenState extends State<DeckScreen> {
         child: Stack(
           children: [
             SafeArea(
-              minimum: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              minimum: const EdgeInsets.fromLTRB(16, 4, 16, 2),
               child: Column(
                 children: [
+                  _header(),
+                  const SizedBox(height: 6),
                   Expanded(
                     child: pages.isEmpty
                         ? Center(
@@ -167,8 +213,8 @@ class _DeckScreenState extends State<DeckScreen> {
                             ],
                           ),
                   ),
-                  const SizedBox(height: 8),
-                  _bottomBar(pages, cur),
+                  const SizedBox(height: 4),
+                  _dots(pages, cur),
                 ],
               ),
             ),

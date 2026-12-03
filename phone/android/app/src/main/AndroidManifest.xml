@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Bản release thiếu dòng này thì không kết nối được máy tính. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="phone"
+        android:label="DeckApp"
+        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -21,6 +21,8 @@ class DeckTheme {
     required this.mid,
     required this.hot,
     required this.onAccent,
+    required this.ok,
+    required this.dot,
     required this.radius,
   });
 
@@ -28,6 +30,9 @@ class DeckTheme {
   final bool dark;
   final List<Color> bgColors;
   final Color card, border, track, text, muted, accent, accent2, mid, hot, onAccent;
+
+  /// ok: chấm "đã kết nối"; dot: chấm trang chưa chọn.
+  final Color ok, dot;
   final double radius;
 
   static const glass = DeckTheme(
@@ -45,6 +50,8 @@ class DeckTheme {
     mid: Color(0xFFFFB020),
     hot: Color(0xFFFF5A3C),
     onAccent: Color(0xFF07101A),
+    ok: Color(0xFF3DDC97),
+    dot: Color(0x61FFFFFF),
     radius: 16,
   );
 
@@ -63,6 +70,8 @@ class DeckTheme {
     mid: Color(0xFFB86E00),
     hot: Color(0xFFC42E1A),
     onAccent: Color(0xFFFFFFFF),
+    ok: Color(0xFF1F7A4D),
+    dot: Color(0xFFB3A284),
     radius: 14,
   );
 

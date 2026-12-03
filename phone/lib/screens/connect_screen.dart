@@ -22,6 +22,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   late final TextEditingController _code =
       TextEditingController(text: widget.conn.code);
   String? _localError;
+  // Lần trước nối qua cáp thì mở sẵn tab Cáp USB.
+  late bool _usb = widget.conn.viaUsb;
 
   @override
   void dispose() {
@@ -31,15 +33,69 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   void _go() {
-    final ip = _ip.text.trim();
+    final ip = _usb ? Connection.usbHost : _ip.text.trim();
     final code = _code.text.trim();
     if (ip.isEmpty || code.length != 6) {
-      setState(() => _localError = 'Nhập IP máy tính và mã ghép đôi 6 số');
+      setState(() => _localError =
+          _usb ? 'Nhập mã ghép đôi 6 số' : 'Nhập IP máy tính và mã ghép đôi 6 số');
       return;
     }
     setState(() => _localError = null);
     FocusScope.of(context).unfocus();
     widget.conn.connect(ip, code);
+  }
+
+  /// Chọn cách kết nối: Wi-Fi hoặc cáp USB.
+  Widget _modeSwitch() {
+    final t = widget.t;
+    Widget item(String label, IconData icon, bool usb) {
+      final on = _usb == usb;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: Material(
+          color: on ? t.accent : Colors.transparent,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => setState(() {
+              _usb = usb;
+              _localError = null;
+            }),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: on ? t.onAccent : t.text),
+                  const SizedBox(width: 8),
+                  Text(label,
+                      style: t.ts(14,
+                          w: FontWeight.w600, color: on ? t.onAccent : t.text)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.track,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          item('Wi-Fi', Icons.wifi_rounded, false),
+          const SizedBox(width: 4),
+          item('Cáp USB', Icons.usb_rounded, true),
+        ],
+      ),
+    );
   }
 
   InputDecoration _dec(String label, {String? hint}) {
@@ -88,14 +144,21 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'DeckApp',
-                            style: t.ts(34, w: FontWeight.w700, color: t.accent),
+                            'Kết nối với máy tính',
+                            style: t.ts(24, w: FontWeight.w700),
                           ),
                           const SizedBox(height: 12),
+                          _modeSwitch(),
+                          const SizedBox(height: 14),
                           Text(
-                            '1. Chạy DeckAgent trên máy tính.\n'
-                            '2. Nhập địa chỉ IP và mã ghép đôi hiện trong cửa sổ agent.\n'
-                            '3. Điện thoại và máy tính phải dùng chung Wi-Fi.',
+                            _usb
+                                ? 'Lần đầu dùng cáp:\n'
+                                    '1. Bật Gỡ lỗi USB (Cài đặt › Tùy chọn nhà phát triển).\n'
+                                    '2. Cắm cáp truyền dữ liệu vào máy tính đang chạy DeckAgent.\n'
+                                    '3. Bấm "Cho phép" khi điện thoại hỏi, tích "Luôn cho phép".'
+                                : '1. Chạy DeckAgent trên máy tính.\n'
+                                    '2. Nhập địa chỉ IP và mã ghép đôi hiện trong cửa sổ agent hoặc Studio.\n'
+                                    '3. Điện thoại và máy tính phải dùng chung Wi-Fi.',
                             style: t.ts(14, color: t.muted, height: 1.5),
                           ),
                         ],
@@ -110,19 +173,25 @@ class _ConnectScreenState extends State<ConnectScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            TextField(
-                              controller: _ip,
-                              enabled: !busy,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                  decimal: true),
-                              textInputAction: TextInputAction.next,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                              ],
-                              style: t.ts(16, tabular: true),
-                              decoration:
-                                  _dec('IP máy tính', hint: '192.168.1.10'),
-                            ),
+                            if (_usb)
+                              Text(
+                                'Qua cáp, điện thoại gặp máy tính ở địa chỉ nội bộ nên không cần IP. Chỉ cần mã ghép đôi, và chỉ nhập lần đầu.',
+                                style: t.ts(13, color: t.muted, height: 1.45),
+                              )
+                            else
+                              TextField(
+                                controller: _ip,
+                                enabled: !busy,
+                                keyboardType: const TextInputType.numberWithOptions(
+                                    decimal: true),
+                                textInputAction: TextInputAction.next,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                                ],
+                                style: t.ts(16, tabular: true),
+                                decoration:
+                                    _dec('IP máy tính', hint: '192.168.1.10'),
+                              ),
                             const SizedBox(height: 12),
                             TextField(
                               controller: _code,
@@ -161,7 +230,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                   minimumSize: const Size.fromHeight(48),
                                 ),
                                 child: Text(
-                                  'Kết nối',
+                                  _usb ? 'Kết nối qua cáp' : 'Kết nối',
                                   style: t.ts(15,
                                       w: FontWeight.w700, color: t.onAccent),
                                 ),

@@ -23,8 +23,14 @@ class Connection extends ChangeNotifier {
   final List<double> cpuHistory = [];
   final List<double> netHistory = [];
 
+  /// Địa chỉ dùng khi cắm cáp: agent chạy `adb reverse` nên máy tính hiện ra ở localhost của điện thoại.
+  static const String usbHost = '127.0.0.1';
+
   String ip = '';
   String code = '';
+  String machine = ''; // tên máy tính, nhận trong tin "welcome"
+
+  bool get viaUsb => ip == usbHost;
   String themeKey = 'glass';
   bool autoConnect = false;
 
@@ -120,22 +126,22 @@ class Connection extends ChangeNotifier {
     }
     _ch = ch;
 
+    final failMsg = viaUsb
+        ? 'Chưa thấy máy tính qua cáp. Kiểm tra cáp, Gỡ lỗi USB và DeckAgent trên máy tính.'
+        : 'Không kết nối được tới $ip. Kiểm tra cùng Wi-Fi, firewall và địa chỉ IP.';
+
     ch.ready.then((_) {
       if (identical(ch, _ch)) {
         ch.sink.add(jsonEncode({'type': 'hello', 'code': code}));
       }
     }).catchError((Object e) {
-      _closed(ch,
-          'Không kết nối được tới $ip. Kiểm tra cùng Wi-Fi, firewall và địa chỉ IP.');
+      _closed(ch, failMsg);
     });
 
     _sub = ch.stream.listen(
       _onMessage,
-      onError: (Object e) => _closed(
-          ch,
-          _everAuthed
-              ? 'Mất kết nối với máy tính'
-              : 'Không kết nối được tới $ip. Kiểm tra cùng Wi-Fi, firewall và địa chỉ IP.'),
+      onError: (Object e) =>
+          _closed(ch, _everAuthed ? 'Mất kết nối với máy tính' : failMsg),
       onDone: () => _closed(ch, null),
       cancelOnError: true,
     );
@@ -180,6 +186,7 @@ class Connection extends ChangeNotifier {
       case 'welcome':
         _everAuthed = true;
         status = ConnStatus.connected;
+        machine = (m['name'] as String?) ?? '';
         error = null;
         autoConnect = true;
         _savePrefs();
