@@ -323,7 +323,7 @@
     const phones = st.status ? st.status.phones : [];
     $('devices').innerHTML =
       `<div class="device">${svg('M3 7h18v10H3zM18.5 12h.01')}<span><b>Điện thoại Android</b>` +
-      `<small style="color:${phones.length ? 'var(--ok)' : 'var(--muted)'}">${phones.length ? 'Đã kết nối · ' + esc(phones.join(', ')) : 'Chưa kết nối'}</small></span></div>`;
+      `<small style="color:${phones.length ? 'var(--ok)' : 'var(--muted)'}">${phones.length ? 'Đã kết nối · ' + esc(phones.map(phoneLabel).join(', ')) : 'Chưa kết nối'}</small></span></div>`;
     $('page-count').textContent = st.layout.pages.length + ' trang';
     $('pages').innerHTML = st.layout.pages.map((p, i) =>
       `<button type="button" class="side-btn" data-page="${i}" aria-pressed="${!st.pane && i === st.pageIdx}"><span>${esc(p.name || 'Trang ' + (i + 1))}</span><span class="meta">${p.widgets.length} ô</span></button>`).join('');
@@ -392,6 +392,25 @@
     }).join('') : `<p class="muted small" style="margin:0">Không có mục nào khớp "${esc(st.q)}".</p>`;
   }
 
+  const USB_STATE = {
+    device: 'Đã mở đường cáp',
+    unauthorized: 'Đang chờ bấm "Cho phép" trên điện thoại',
+    offline: 'Mất liên lạc. Rút cáp ra cắm lại'
+  };
+
+  function usbHtml(u) {
+    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
+    if (!u || !u.adb) return p('Không tìm thấy adb.exe trên máy, nên chưa dùng được cáp. Cài Android SDK Platform Tools (Android Studio có sẵn), rồi chạy lại DeckAgent.');
+    const list = u.devices.length
+      ? '<ul class="ip-list">' + u.devices.map((d) =>
+          `<li><b>${esc(d.serial)}</b> <span style="color:${d.forwarded ? 'var(--ok)' : 'var(--warn)'}">${esc(d.forwarded ? USB_STATE.device : USB_STATE[d.state] || d.state)}</span></li>`).join('') + '</ul>'
+      : p('Chưa thấy điện thoại nào. Cắm cáp và bật Gỡ lỗi USB trên điện thoại.');
+    return list + p('Trên điện thoại chọn tab "Cáp USB" rồi nhập mã ghép đôi (chỉ lần đầu). adb: ' + esc(u.adb));
+  }
+
+  // Kết nối qua cáp đi vào 127.0.0.1 của máy tính.
+  const phoneLabel = (ip) => (/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(ip) ? 'qua cáp USB' : ip);
+
   function renderConnect() {
     const s = st.status;
     $('connect').innerHTML = !s ? '<p class="muted">Đang lấy thông tin từ DeckAgent…</p>' :
@@ -401,8 +420,8 @@
       `<span class="code">${esc(s.code.slice(0, 3) + ' ' + s.code.slice(3))}</span>` +
       '<ul class="ip-list">' + s.ips.map((x) => `<li><b>${esc(x.ip)}</b> <span class="muted">(${esc(x.nic)})</span></li>`).join('') + '</ul>' +
       `<p class="muted small" style="margin:0">Cổng ${s.port}. Lần đầu nhớ mở tường lửa cho cổng này (lệnh trong README.md).</p></div>` +
-      `<div class="panel"><h2>Đang kết nối</h2><p style="margin:0;font-size:13px">${s.phones.length ? s.phones.map(esc).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>'}</p></div>` +
-      '<div class="panel"><h2>Điện thoại qua cáp USB</h2><p class="muted small" style="margin:0;line-height:1.6">Sắp có (dùng ADB, xem mục 8.8 trong PROJECT_CONTEXT.md).</p></div>' +
+      `<div class="panel"><h2>Đang kết nối</h2><p style="margin:0;font-size:13px">${s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>'}</p></div>` +
+      '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
       `<p class="muted small" style="margin:0">File layout: ${esc(s.layoutPath)}</p>`;
   }
 

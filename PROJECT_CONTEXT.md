@@ -343,7 +343,9 @@ Khả thi, và Windows coi nó là màn hình bình thường nên **không cầ
 - Giữ kết nối nền trên Android khi tắt màn hình là điểm yếu: nếu muốn widget/thông báo phải dùng foreground service. Dùng như màn hình phụ đang mở app thì không sao. Cho phép nhập IP thủ công vì Wi-Fi guest hoặc mạng bật client isolation sẽ chặn thiết bị thấy nhau; có thể thêm mDNS để tự tìm máy.
 - Bản dọc (khoảng 390×844): layout khác hẳn, nên làm riêng nếu Duy cần.
 
-### 8.8 Kết nối qua cáp USB (ADB), đã chốt 02/12/2026
+### 8.8 Kết nối qua cáp USB (ADB), đã chốt 02/12/2026, **đã làm và chạy thật 03/12/2026**
+- Agent: `Agent/UsbBridge.cs` hỏi `adb devices` mỗi 3 giây, thấy `device` thì `adb reverse`; rút cáp thì quên, cắm lại tự mở lại. Trạng thái trả qua `/api/status` → mục `usb`, Studio hiện ở "Kết nối thiết bị". Tìm adb theo ANDROID_HOME → ANDROID_SDK_ROOT → %LOCALAPPDATA%\Android\Sdk → PATH.
+- App: tab "Cáp USB" trên màn kết nối, nối `127.0.0.1`; đã thử trên Galaxy A30 (Android 13): tự kết nối lại khi mở app.
 - **Cách chạy:** agent định kỳ chạy `adb devices` (hoặc `adb track-devices`). Thấy máy ở trạng thái `device` thì chạy `adb -s <serial> reverse tcp:48765 tcp:48765`. App điện thoại thử nối `ws://127.0.0.1:48765/ws`: được là đang có cáp. Giao thức giữ nguyên.
 - **Trạng thái `unauthorized`** trong `adb devices` nghĩa là điện thoại đang hiện hộp thoại "Cho phép gỡ lỗi USB?": Studio hiện "Chờ bấm Cho phép".
 - **Vẫn giữ mã ghép đôi qua USB:** cổng 48765 trên điện thoại mở cho mọi app trên điện thoại (localhost), nên không bỏ mã. Ý tưởng chưa kiểm chứng: agent gửi mã sang app bằng `adb shell am start ... --es code <mã>` để người dùng khỏi gõ.

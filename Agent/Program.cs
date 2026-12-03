@@ -21,6 +21,7 @@ var layout = new LayoutStore();
 var media = new MediaController();
 var sampler = new Sampler(hub, media);
 var server = new DeckServer(cfg, hub, layout, sampler, media);
+var usb = new UsbBridge();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(o => o.ListenAnyIP(DeckServer.Port));
@@ -74,11 +75,13 @@ api.MapGet("/status", () => new
     code = cfg.Code,
     ips = LocalIps().Select(x => new { ip = x.Ip, nic = x.Nic }),
     phones = hub.Remotes,
-    layoutPath = AppConfig.LayoutPath
+    layoutPath = AppConfig.LayoutPath,
+    usb = new { adb = usb.AdbPath, devices = usb.Devices }
 });
 
 layout.Watch(hub);
 _ = sampler.RunAsync(app.Lifetime.ApplicationStopping);
+_ = usb.RunAsync(app.Lifetime.ApplicationStopping);
 
 PrintBanner();
 app.Run();

@@ -520,7 +520,14 @@ class NetWidget extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(k, style: t.ts(13, color: t.muted)),
+        // Ô hẹp thì cắt bớt nhãn, giữ nguyên con số.
+        Flexible(
+          child: Text(k,
+              style: t.ts(13, color: t.muted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+        ),
+        const SizedBox(width: 6),
         Text(
           '${v.toStringAsFixed(1)} Mbps',
           style: t.ts(13, w: FontWeight.w600, tabular: true),
