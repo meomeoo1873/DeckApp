@@ -22,17 +22,19 @@ public sealed class DeckServer
     private readonly LayoutStore _layout;
     private readonly Sampler _sampler;
     private readonly MediaController _media;
+    private readonly SpotifyLink _spotify;
 
     // Chống dò mã: sai 5 lần thì khóa IP đó 1 phút.
     private readonly ConcurrentDictionary<string, (int Count, DateTime LockedUntil, DateTime Last)> _fails = new();
 
-    public DeckServer(AppConfig cfg, Hub hub, LayoutStore layout, Sampler sampler, MediaController media)
+    public DeckServer(AppConfig cfg, Hub hub, LayoutStore layout, Sampler sampler, MediaController media, SpotifyLink spotify)
     {
         _cfg = cfg;
         _hub = hub;
         _layout = layout;
         _sampler = sampler;
         _media = media;
+        _spotify = spotify;
     }
 
     private bool IsLocked(string ip) =>
@@ -139,6 +141,8 @@ public sealed class DeckServer
             await client.SendAsync(_layout.Message());
             if (_sampler.StatsJson != "") await client.SendAsync(_sampler.StatsJson);
             if (_sampler.ArtJson != "") await client.SendAsync(_sampler.ArtJson);
+            if (_sampler.LyricsJson != "") await client.SendAsync(_sampler.LyricsJson);
+            if (_sampler.QueueJson != "") await client.SendAsync(_sampler.QueueJson);
             if (_sampler.MediaJson != "") await client.SendAsync(_sampler.MediaJson);
 
             client.Authed = true;
@@ -185,7 +189,8 @@ public sealed class DeckServer
                     double? value = root.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number
                         ? v.GetDouble()
                         : null;
-                    await _media.ActAsync(id, value);
+                    if (id == "media.volume" && value is { } vol) await _spotify.SetVolumeAsync((int)Math.Round(vol));
+                    else await _media.ActAsync(id, value);
                     await Task.Delay(150); // cho trình phát kịp đổi trạng thái
                     await _sampler.PushMediaAsync();
                 }

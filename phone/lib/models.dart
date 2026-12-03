@@ -148,6 +148,65 @@ class Stats {
   }
 }
 
+class QueueItem {
+  const QueueItem(this.title, this.artist, this.dur);
+
+  final String title, artist;
+  final double dur;
+
+  static QueueItem? fromJson(dynamic j) =>
+      j is Map<String, dynamic> ? QueueItem(_s(j['title']), _s(j['artist']), _d(j['dur'])) : null;
+}
+
+/// Hàng chờ của Spotify (chỉ có khi đã liên kết Spotify trong Studio).
+class QueueInfo {
+  const QueueInfo({this.linked = false, this.current, this.next = const []});
+
+  final bool linked;
+  final QueueItem? current;
+  final List<QueueItem> next;
+
+  factory QueueInfo.fromJson(Map<String, dynamic> j) => QueueInfo(
+        linked: true,
+        current: QueueItem.fromJson(j['current']),
+        next: [
+          for (final e in (j['next'] is List ? j['next'] as List : const [])) ?QueueItem.fromJson(e),
+        ],
+      );
+}
+
+/// Lời bài hát. status: loading | synced | plain | instrumental | none | error.
+class LyricsInfo {
+  const LyricsInfo({this.status = 'none', this.times = const [], this.lines = const [], this.plain = ''});
+
+  final String status, plain;
+  final List<double> times; // giây bắt đầu của từng dòng, đã xếp tăng dần
+  final List<String> lines;
+
+  factory LyricsInfo.fromJson(Map<String, dynamic> j) {
+    final times = <double>[], lines = <String>[];
+    final raw = j['lines'];
+    if (raw is List) {
+      for (final e in raw) {
+        if (e is List && e.length == 2 && e[0] is num) {
+          times.add((e[0] as num).toDouble());
+          lines.add(_s(e[1]));
+        }
+      }
+    }
+    return LyricsInfo(status: _s(j['status']), times: times, lines: lines, plain: _s(j['plain']));
+  }
+
+  /// Dòng đang hát tại giây [pos] (-1 khi chưa tới dòng đầu).
+  int indexAt(double pos) {
+    var i = -1;
+    for (var k = 0; k < times.length && times[k] <= pos; k++) {
+      i = k;
+    }
+    return i;
+  }
+}
+
 class MediaInfo {
   const MediaInfo({
     this.available = false,
@@ -161,17 +220,16 @@ class MediaInfo {
     this.repeat,
     this.artKey = '',
     this.volume,
-    this.muted = false,
   });
 
-  final bool available, playing, muted;
+  final bool available, playing;
   final String title, artist, app, artKey;
   final double pos, dur;
 
   /// null = app nhạc không cho đổi, nên ẩn nút (không để nút chết).
   final bool? shuffle;
   final String? repeat; // "none" | "track" | "list"
-  final int? volume; // 0..100, null = máy không có loa
+  final int? volume; // âm lượng Spotify 0..100; null = chưa liên kết Spotify -> ẩn thanh âm lượng
 
   factory MediaInfo.fromJson(Map<String, dynamic> j) => MediaInfo(
         available: j['available'] == true,
@@ -185,6 +243,5 @@ class MediaInfo {
         repeat: j['repeat'] is String ? j['repeat'] as String : null,
         artKey: _s(j['artKey']),
         volume: j['volume'] is num ? (j['volume'] as num).toInt() : null,
-        muted: j['muted'] == true,
       );
 }

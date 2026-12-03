@@ -20,6 +20,17 @@ class Connection extends ChangeNotifier {
   LayoutSpec? layout;
   Stats stats = const Stats();
   MediaInfo media = const MediaInfo();
+  LyricsInfo lyrics = const LyricsInfo();
+  QueueInfo queue = const QueueInfo();
+  DateTime mediaAt = DateTime.now(); // lúc nhận tin media, để tính vị trí giữa hai lần cập nhật
+
+  /// Vị trí bài hát lúc này: máy tính chỉ gửi mỗi giây, nên cộng thêm thời gian đã trôi khi đang phát.
+  double get livePos {
+    if (!media.playing) return media.pos;
+    final p = media.pos + DateTime.now().difference(mediaAt).inMilliseconds / 1000;
+    return media.dur > 0 && p > media.dur ? media.dur : p;
+  }
+
   Uint8List? art; // ảnh bìa bài đang phát
   String artKey = '';
 
@@ -239,6 +250,15 @@ class Connection extends ChangeNotifier {
 
       case 'media':
         media = MediaInfo.fromJson(m);
+        mediaAt = DateTime.now();
+        break;
+
+      case 'lyrics':
+        lyrics = LyricsInfo.fromJson(m);
+        break;
+
+      case 'queue':
+        queue = QueueInfo.fromJson(m);
         break;
 
       case 'art':

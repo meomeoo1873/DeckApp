@@ -12,10 +12,14 @@ public sealed class Sampler
     public string StatsJson { get; private set; } = "";
     public string MediaJson { get; private set; } = "";
 
-    public Sampler(Hub hub, MediaController media, HardwareSensors? sensors)
+    private readonly SpotifyLink _spotify;
+    public string QueueJson => _spotify.QueueJson;
+
+    public Sampler(Hub hub, MediaController media, HardwareSensors? sensors, SpotifyLink spotify)
     {
         _hub = hub;
         _media = media;
+        _spotify = spotify;
         _stats = new SystemStats { Sensors = sensors };
     }
 
@@ -47,9 +51,8 @@ public sealed class Sampler
         });
     }
 
-    private static string BuildMedia(MediaSnap m)
+    private string BuildMedia(MediaSnap m)
     {
-        var vol = SystemVolume.Get();
         return JsonSerializer.Serialize(new
         {
             type = "media",
@@ -63,19 +66,22 @@ public sealed class Sampler
             shuffle = m.Shuffle,
             repeat = m.Repeat,
             artKey = m.ArtKey,
-            volume = vol?.Volume,
-            muted = vol?.Muted
+            // Âm lượng của Spotify (chỉ khi đã liên kết và nhạc đang phát từ Spotify); null thì điện thoại ẩn thanh âm lượng.
+            volume = m.App == "Spotify" ? _spotify.Volume : null
         });
     }
 
     /// <summary>Ảnh bìa gửi riêng, chỉ khi đổi bài (không gửi mỗi giây vì nặng hơn nhiều).</summary>
     public string ArtJson { get; private set; } = "";
+    private readonly Lyrics _lyrics = new();
+    public string LyricsJson => _lyrics.Json;
     private string _artKey = "";
 
     private async Task PushMediaCoreAsync()
     {
         var snap = await _media.GetAsync();
         MediaJson = BuildMedia(snap);
+        _lyrics.OnTrack(snap, json => _hub.BroadcastAsync(json));
         if (snap.ArtKey != _artKey)
         {
             _artKey = snap.ArtKey;

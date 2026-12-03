@@ -35,6 +35,10 @@ Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
         history: c.gpuHistory,
         temp: c.stats.gpuTemp,
       );
+    case 'lyrics':
+      return LyricsWidget(t: t, conn: c);
+    case 'playlist':
+      return QueueWidget(t: t, queue: c.queue, mediaTitle: c.media.title);
     case 'temps':
       return TempsWidget(t: t, cpu: c.stats.cpuTemp, gpu: c.stats.gpuTemp);
     case 'ram':
@@ -418,6 +422,196 @@ class CpuWidget extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: Danh sách bài
+
+/// Bài đang phát và các bài sắp phát trong hàng chờ Spotify.
+class QueueWidget extends StatelessWidget {
+  const QueueWidget({super.key, required this.t, required this.queue, required this.mediaTitle});
+
+  final DeckTheme t;
+  final QueueInfo queue;
+  final String mediaTitle;
+
+  Widget _row(QueueItem q, {required bool now, required int n}) {
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: now ? t.accent.withValues(alpha: 0.12) : null,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 26,
+            child: now
+                ? Icon(Icons.graphic_eq_rounded, size: 18, color: t.accent, semanticLabel: 'Đang phát')
+                : Text('$n', style: t.ts(13, color: t.muted, tabular: true)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(q.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.ts(14, w: FontWeight.w600, color: now ? t.accent : t.text)),
+                Text(q.artist,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: t.ts(12, color: t.muted)),
+              ],
+            ),
+          ),
+          if (q.dur > 0) Text(mmss(q.dur), style: t.ts(12, color: t.muted, tabular: true)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget body;
+    if (!queue.linked) {
+      body = Center(
+        child: Text('Liên kết Spotify trong Studio\n(Kết nối thiết bị › Spotify) để xem danh sách bài',
+            textAlign: TextAlign.center, style: t.ts(14, color: t.muted, height: 1.4)),
+      );
+    } else if (queue.current == null && queue.next.isEmpty) {
+      body = Center(child: Text('Spotify chưa phát bài nào', style: t.ts(14, color: t.muted)));
+    } else {
+      body = ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          if (queue.current case final c?) _row(c, now: true, n: 0),
+          for (var i = 0; i < queue.next.length; i++) _row(queue.next[i], now: false, n: i + 1),
+        ],
+      );
+    }
+    return DeckCard(
+      t: t,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel('Danh sách phát · Spotify', t: t),
+          const SizedBox(height: 6),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: Lời bài hát
+
+/// Lời chạy theo nhạc: dòng đang hát to và màu nhấn, dòng đã qua mờ đi.
+/// Tự vẽ lại 4 lần mỗi giây và tính vị trí giữa hai lần máy tính gửi tiến độ, nên đổi dòng đúng lúc.
+/// Bấm một dòng để tua tới đó.
+class LyricsWidget extends StatefulWidget {
+  const LyricsWidget({super.key, required this.t, required this.conn});
+
+  final DeckTheme t;
+  final Connection conn;
+
+  @override
+  State<LyricsWidget> createState() => _LyricsWidgetState();
+}
+
+class _LyricsWidgetState extends State<LyricsWidget> {
+  late final Timer _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    if (widget.conn.media.playing && widget.conn.lyrics.status == 'synced') setState(() {});
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _tick; // khởi động
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  Widget _message(String text) => Center(
+        child: Text(text,
+            textAlign: TextAlign.center, style: widget.t.ts(14, color: widget.t.muted, height: 1.4)),
+      );
+
+  Widget _synced(LyricsInfo l, double lineH) {
+    final t = widget.t;
+    final cur = l.indexAt(widget.conn.livePos);
+    return LayoutBuilder(builder: (context, c) {
+      final count = math.max(1, (c.maxHeight / lineH).floor());
+      // Dòng đang hát nằm ở dòng thứ 2 (thấy được một dòng vừa qua).
+      final first = math.max(0, math.min(cur - 1, l.lines.length - count));
+      return ClipRect(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = first; i < math.min(first + count, l.lines.length); i++)
+              SizedBox(
+                height: lineH,
+                width: double.infinity,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => widget.conn.sendAction('media.seek', l.times[i]),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 200),
+                      style: t.ts(
+                        i == cur ? 19 : 15,
+                        w: i == cur ? FontWeight.w700 : FontWeight.w500,
+                        color: i == cur ? t.accent : (i < cur ? t.muted : t.text),
+                        height: 1.15,
+                      ),
+                      child: Text(
+                        l.lines[i].isEmpty ? '♪' : l.lines[i],
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final l = widget.conn.lyrics;
+    final Widget body = switch (l.status) {
+      'synced' when l.lines.isNotEmpty => _synced(l, 48),
+      'plain' => SingleChildScrollView(
+          child: Text(l.plain, style: t.ts(14, height: 1.6)),
+        ),
+      'loading' => _message('Đang tìm lời bài hát…'),
+      'instrumental' => _message('Bài này không có lời'),
+      'error' => _message('Không tải được lời bài hát (máy tính mất mạng?)'),
+      _ => _message(widget.conn.media.available ? 'Không tìm thấy lời cho bài này' : 'Chưa có nhạc đang phát'),
+    };
+    return DeckCard(
+      t: t,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(
+              l.status == 'plain' ? 'Lời bài hát · không chạy theo nhạc' : 'Lời bài hát · bấm dòng để tua',
+              t: t),
+          const SizedBox(height: 6),
+          Expanded(child: body),
+        ],
       ),
     );
   }
@@ -826,28 +1020,30 @@ class MediaWidget extends StatelessWidget {
     );
   }
 
-  /// Âm lượng của máy tính: nút tắt tiếng và thanh kéo.
+  /// Âm lượng của Spotify (chỉ hiện khi đã liên kết Spotify trong Studio).
   Widget _volume() {
     final v = media.volume!;
     return Row(
       children: [
-        IconButton(
-          tooltip: media.muted ? 'Bật tiếng máy tính' : 'Tắt tiếng máy tính',
-          onPressed: () => onAction('media.mute'),
-          color: media.muted ? t.hot : t.muted,
-          icon: Icon(media.muted
-              ? Icons.volume_off_rounded
-              : v < 40
-                  ? Icons.volume_down_rounded
-                  : Icons.volume_up_rounded),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Icon(
+            v == 0
+                ? Icons.volume_off_rounded
+                : v < 40
+                    ? Icons.volume_down_rounded
+                    : Icons.volume_up_rounded,
+            color: t.muted,
+            semanticLabel: 'Âm lượng Spotify',
+          ),
         ),
         Expanded(
           child: DragBar(
             t: t,
-            value: media.muted ? 0 : v.toDouble(),
+            value: v.toDouble(),
             max: 100,
             color: t.accent2,
-            label: 'Âm lượng máy tính',
+            label: 'Âm lượng Spotify',
             onCommit: (x) => onAction('media.volume', x.round()),
           ),
         ),

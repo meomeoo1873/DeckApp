@@ -28,8 +28,8 @@
     gpu: { name: 'GPU', type: 'widget', icon: 'M2 7h20v10H2zM8 12h.01M12 10v4M16 10v4M6 17v3M18 17v3', def: [5, 3], min: [2, 1], ready: true },
     temps: { name: 'Nhiệt độ', type: 'widget', icon: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z', def: [4, 3], min: [2, 2], ready: true },
     nowplaying: { name: 'Thanh đang phát', type: 'widget', icon: 'M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', def: [8, 2], min: [4, 1], ready: false },
-    playlist: { name: 'Danh sách bài', type: 'widget', icon: 'M3 6h12M3 12h12M3 18h8M17 18V9l4-1', def: [4, 6], min: [3, 3], ready: false },
-    lyrics: { name: 'Lời bài hát', type: 'widget', icon: 'M4 6h16M4 10h10M4 14h16M4 18h8', def: [4, 6], min: [3, 2], ready: false }
+    playlist: { name: 'Danh sách bài', type: 'widget', icon: 'M3 6h12M3 12h12M3 18h8M17 18V9l4-1', def: [4, 6], min: [3, 3], ready: true },
+    lyrics: { name: 'Lời bài hát', type: 'widget', icon: 'M4 6h16M4 10h10M4 14h16M4 18h8', def: [4, 6], min: [3, 2], ready: true }
   };
   const UNKNOWN = { name: 'Không rõ', type: 'widget', icon: 'M12 17h.01M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3', def: [2, 2], min: [1, 1], ready: false };
   const cat = (kind) => CATALOG[kind] || Object.assign({}, UNKNOWN, { name: kind });
@@ -438,6 +438,26 @@
     return p('Đã có PawnIO và quyền Admin mà vẫn chưa đọc được: có thể thư viện chưa hỗ trợ cảm biến của CPU này.');
   }
 
+  // Liên kết Spotify: hướng dẫn tạo app riêng, nhập Client ID, mở trang đăng nhập Spotify.
+  function spotifyHtml(sp) {
+    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
+    if (!sp) return '';
+    const err = sp.error ? `<p class="small" style="margin:0;color:var(--danger)">${esc(sp.error)}</p>` : '';
+    if (sp.linked) {
+      return `<p style="margin:0;font-size:13px;color:var(--ok)">Đã liên kết. Điện thoại hiện danh sách bài sắp phát và âm lượng Spotify.</p>` + err +
+        '<div><button type="button" class="btn danger" data-sp="unlink">Hủy liên kết</button></div>';
+    }
+    return p('Để xem danh sách bài sắp phát và chỉnh âm lượng Spotify. Cần tài khoản <b>Spotify Premium</b>. Làm một lần:') +
+      p('1. Mở <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, đăng nhập bằng tài khoản Spotify của bạn, bấm <b>Create app</b>.') +
+      p('2. Tên và mô tả điền gì cũng được. Ô <b>Redirect URI</b> dán đúng địa chỉ này rồi bấm Add; phần API chọn <b>Web API</b>; bấm Save.') +
+      `<div style="display:flex;gap:8px;align-items:center"><code class="input" style="display:flex;align-items:center;flex:1">${esc(sp.redirectUri)}</code>` +
+      `<button type="button" class="btn" data-copy="${esc(sp.redirectUri)}">Chép</button></div>` +
+      p('3. Mở app vừa tạo › Settings, chép <b>Client ID</b> dán vào ô dưới, bấm Liên kết. Một tab Spotify mở ra, bấm Đồng ý.') +
+      `<div style="display:flex;gap:8px;align-items:center"><label for="sp-client" class="sr-only">Client ID</label>` +
+      `<input id="sp-client" class="input" style="flex:1" placeholder="Client ID (32 ký tự)" value="${esc(sp.clientId || '')}" autocomplete="off" spellcheck="false">` +
+      '<button type="button" class="btn primary" data-sp="link">Liên kết Spotify</button></div>' + err;
+  }
+
   // Kết nối qua cáp đi vào 127.0.0.1 của máy tính.
   const phoneLabel = (ip) => (/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(ip) ? 'qua cáp USB' : ip);
 
@@ -453,6 +473,7 @@
       `<div class="panel"><h2>Đang kết nối</h2><p style="margin:0;font-size:13px">${s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>'}</p></div>` +
       '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
       '<div class="panel" id="cpu-temp"><h2>Nhiệt độ CPU</h2>' + cpuTempHtml(s.cpuTemp) + '</div>' +
+      '<div class="panel"><h2>Spotify</h2>' + spotifyHtml(s.spotify) + '</div>' +
       `<p class="muted small" style="margin:0">File layout: ${esc(s.layoutPath)}</p>`);
   }
 
@@ -504,6 +525,24 @@
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
   $('connect').addEventListener('click', async (e) => {
+    const sp = e.target.closest('[data-sp]');
+    if (sp) {
+      try {
+        if (sp.dataset.sp === 'unlink') {
+          await api('POST', '/spotify/unlink');
+          toast('Đã hủy liên kết Spotify');
+        } else {
+          const clientId = $('sp-client').value.trim();
+          const r = await (await api('POST', '/spotify/start', JSON.stringify({ clientId }))).json();
+          window.open(r.url, '_blank', 'noopener');
+          toast('Đăng nhập Spotify trong tab mới, bấm Đồng ý');
+        }
+        pollStatus();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
     const b = e.target.closest('[data-copy]');
     if (!b) return;
     try { await navigator.clipboard.writeText(b.dataset.copy); toast('Đã chép lệnh'); } catch (_) { toast('Không chép được, hãy bôi đen lệnh rồi Ctrl + C'); }

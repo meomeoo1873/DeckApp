@@ -15,6 +15,8 @@ if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => 
     return 1;
 }
 
+Lyrics.SelfTest(); // chỉ chạy ở bản Debug
+
 var cfg = AppConfig.LoadOrCreate();
 var hub = new Hub();
 var layout = new LayoutStore();
@@ -28,8 +30,9 @@ catch (Exception e)
 {
     Console.WriteLine("Không mở được cảm biến nhiệt độ/GPU: " + e.Message);
 }
-var sampler = new Sampler(hub, media, sensors);
-var server = new DeckServer(cfg, hub, layout, sampler, media);
+var spotify = new SpotifyLink(cfg);
+var sampler = new Sampler(hub, media, sensors, spotify);
+var server = new DeckServer(cfg, hub, layout, sampler, media, spotify);
 var usb = new UsbBridge();
 
 var builder = WebApplication.CreateBuilder(args);
@@ -90,12 +93,39 @@ api.MapGet("/status", () => new
     phones = hub.Remotes,
     layoutPath = AppConfig.LayoutPath,
     usb = new { adb = usb.AdbPath, devices = usb.Devices },
-    cpuTemp = new { ok = sensors?.CpuTempOk == true, pawnio = HardwareSensors.PawnIoInstalled, admin = HardwareSensors.IsAdmin }
+    cpuTemp = new { ok = sensors?.CpuTempOk == true, pawnio = HardwareSensors.PawnIoInstalled, admin = HardwareSensors.IsAdmin },
+    spotify = new { linked = spotify.Linked, clientId = cfg.SpotifyClientId, error = spotify.Error, redirectUri = SpotifyLink.RedirectUri }
+});
+
+// Liên kết Spotify: Studio gửi Client ID, nhận link đăng nhập rồi mở ở tab mới.
+api.MapPost("/spotify/start", async (HttpRequest req) =>
+{
+    var body = await req.ReadFromJsonAsync<Dictionary<string, string>>();
+    var clientId = body?.GetValueOrDefault("clientId")?.Trim() ?? "";
+    if (clientId.Length != 32 || !clientId.All(char.IsAsciiLetterOrDigit))
+        return Results.BadRequest(new { error = "Client ID gồm 32 chữ và số, chép ở trang app trên developer.spotify.com." });
+    return Results.Ok(new { url = spotify.StartLogin(clientId) });
+});
+api.MapPost("/spotify/unlink", () =>
+{
+    spotify.Unlink();
+    return Results.Ok(new { ok = true });
+});
+
+// Spotify chuyển trình duyệt về đây sau khi đăng nhập (không có khóa Studio; được bảo vệ bằng "state").
+app.MapGet("/spotify/callback", async (string? code, string? state, string? error) =>
+{
+    var msg = await spotify.FinishLoginAsync(code, state, error);
+    return Results.Content(
+        $"<!doctype html><meta charset=utf-8><title>DeckApp</title>" +
+        $"<body style=\"font:16px system-ui;background:#111421;color:#eef1fb;padding:40px\">{WebUtility.HtmlEncode(msg)}</body>",
+        "text/html; charset=utf-8");
 });
 
 layout.Watch(hub);
 _ = sampler.RunAsync(app.Lifetime.ApplicationStopping);
 _ = usb.RunAsync(app.Lifetime.ApplicationStopping);
+_ = spotify.RunAsync(hub, app.Lifetime.ApplicationStopping);
 
 PrintBanner();
 app.Run();

@@ -13,9 +13,10 @@ public sealed record MediaSnap(
     double Dur,
     bool? Shuffle,   // null: app nhạc không cho đổi -> điện thoại ẩn nút
     string? Repeat,  // "none" | "track" | "list" | null
-    string ArtKey)   // đổi khi ảnh bìa đổi; ảnh gửi riêng trong tin "art"
+    string ArtKey,   // đổi khi ảnh bìa đổi; ảnh gửi riêng trong tin "art"
+    string Album)    // chỉ dùng để tìm lời bài hát
 {
-    public static readonly MediaSnap None = new(false, "", "", "", false, 0, 0, null, null, "");
+    public static readonly MediaSnap None = new(false, "", "", "", false, 0, 0, null, null, "", "");
 }
 
 /// <summary>
@@ -95,7 +96,8 @@ public sealed class MediaController
                 dur,
                 shuffle,
                 repeat,
-                ArtBase64.Length == 0 ? "" : _trackKey.GetHashCode().ToString("x"));
+                ArtBase64.Length == 0 ? "" : _trackKey.GetHashCode().ToString("x"),
+                props.AlbumTitle ?? "");
         }
         catch
         {
@@ -129,21 +131,11 @@ public sealed class MediaController
         }
     }
 
-    /// <summary>Lệnh từ điện thoại. value: giây (media.seek) hoặc 0..100 (media.volume).</summary>
+    /// <summary>Lệnh từ điện thoại. value: số giây khi tua (media.seek).</summary>
     public async Task ActAsync(string id, double? value)
     {
         try
         {
-            switch (id)
-            {
-                case "media.volume" when value is { } v:
-                    SystemVolume.Set((int)Math.Round(v));
-                    return;
-                case "media.mute":
-                    SystemVolume.ToggleMute();
-                    return;
-            }
-
             var s = await CurrentAsync();
             if (s == null) return;
             var playback = s.GetPlaybackInfo();

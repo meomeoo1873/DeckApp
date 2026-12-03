@@ -12,6 +12,23 @@ public sealed class AppConfig
     /// nên chỉ kiểm tra "máy mình" là chưa đủ: app khác trên điện thoại cũng gọi được.</summary>
     public string StudioToken { get; set; } = "";
 
+    /// <summary>Client ID của app Spotify do người dùng tự tạo (PKCE nên không cần client secret).</summary>
+    public string SpotifyClientId { get; set; } = "";
+
+    /// <summary>Refresh token Spotify (sống 6 tháng). Ai có nó thì điều khiển được Spotify của bạn: không chia sẻ config.json.</summary>
+    public string SpotifyRefreshToken { get; set; } = "";
+
+    private static readonly object SaveLock = new();
+
+    public void Save()
+    {
+        lock (SaveLock)
+        {
+            var opts = new JsonSerializerOptions { WriteIndented = true };
+            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(this, opts));
+        }
+    }
+
     public static string Dir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeckApp");
 
@@ -47,11 +64,7 @@ public sealed class AppConfig
             cfg.StudioToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             changed = true;
         }
-        if (changed)
-        {
-            var opts = new JsonSerializerOptions { WriteIndented = true };
-            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(cfg, opts));
-        }
+        if (changed) cfg.Save();
 
         if (!File.Exists(LayoutPath))
         {
