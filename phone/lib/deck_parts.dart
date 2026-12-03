@@ -132,6 +132,8 @@ class LevelBar extends StatelessWidget {
     return SizedBox(
       height: battery ? height + 3 : height + 5,
       child: Row(
+        // Khối không có nội dung: không kéo giãn theo chiều cao thì Flutter co chúng còn cao 0 (vô hình)
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < n; i++) ...[
             if (i > 0) SizedBox(width: battery ? 3 : 2),

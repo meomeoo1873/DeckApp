@@ -270,6 +270,22 @@ class RamWidget extends StatelessWidget {
 
 // ================================================================ Widget: ổ đĩa
 
+/// Số cột để xếp đủ n vòng vào khung rộng w, cao h (đã trừ tiêu đề), chọn cách xếp cho vòng to nhất.
+/// Mỗi vòng chừa 10px hai bên và 20px cho tên ổ. Vòng nhỏ hơn 44px thì trả null: dùng kiểu thanh.
+int? gaugeColumns(int n, double w, double h) {
+  var best = 0.0;
+  int? cols;
+  for (var rows = 1; rows <= n; rows++) {
+    final c = (n / rows).ceil();
+    final size = math.min(w / c - 10, h / rows - 20);
+    if (size > best) {
+      best = size;
+      cols = c;
+    }
+  }
+  return best >= 44 ? cols : null;
+}
+
 class DisksWidget extends StatelessWidget {
   const DisksWidget({super.key, required this.t, required this.disks});
 
@@ -283,21 +299,11 @@ class DisksWidget extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: LayoutBuilder(
         builder: (context, c) {
-          // Kiểu vòng/cung: các ổ đứng cạnh nhau, mỗi ổ rộng ít nhất 64px. Ô quá thấp thì về kiểu thanh.
-          if (t.roundBar && c.maxHeight >= 100) {
-            final shown = disks.take(math.max(1, (c.maxWidth / 64).floor())).toList();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionLabel('Ổ đĩa', t: t),
-                const SizedBox(height: 8),
-                if (shown.isEmpty) Text('Chưa có dữ liệu', style: t.ts(12, color: t.muted)),
-                Expanded(
-                  child: Row(
-                    children: [
-                      for (final d in shown)
-                        Expanded(
-                          child: Semantics(
+          // Kiểu vòng/cung: xếp đủ mọi ổ thành lưới (1 hàng, 2 hàng...), chọn cách xếp cho vòng to nhất.
+          // Vòng nhỏ hơn 56px thì về kiểu thanh cho dễ đọc.
+          final cols = t.roundBar ? gaugeColumns(disks.length, c.maxWidth, c.maxHeight - 30) : null;
+          if (cols != null) {
+            Widget gauge(DiskInfo d) => Semantics(
                             container: true,
                             excludeSemantics: true,
                             label: 'Ổ ${d.name} ${d.pct.round()} phần trăm',
@@ -318,11 +324,22 @@ class DisksWidget extends StatelessWidget {
                                 Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.ts(12, color: t.muted)),
                               ],
                             ),
-                          ),
-                        ),
-                    ],
+                          );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionLabel('Ổ đĩa', t: t),
+                const SizedBox(height: 8),
+                for (var r = 0; r < disks.length; r += cols)
+                  Expanded(
+                    child: Row(
+                      children: [
+                        // Hàng cuối thiếu ổ thì chừa chỗ trống để các vòng giữ cùng cỡ
+                        for (var i = r; i < r + cols; i++)
+                          i < disks.length ? Expanded(child: gauge(disks[i])) : const Spacer(),
+                      ],
+                    ),
                   ),
-                ),
               ],
             );
           }
