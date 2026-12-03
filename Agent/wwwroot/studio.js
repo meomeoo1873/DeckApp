@@ -49,10 +49,122 @@
   const UNKNOWN = { name: 'Không rõ', type: 'widget', icon: 'M12 17h.01M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3', def: [2, 2], min: [1, 1], ready: false };
   const cat = (kind) => CATALOG[kind] || Object.assign({}, UNKNOWN, { name: kind });
 
-  const THEMES = {
-    glass: { name: 'Glass', bg: 'radial-gradient(700px 320px at 15% 0%, #2b2368 0%, transparent 60%), radial-gradient(640px 320px at 95% 100%, #0c4a66 0%, transparent 60%), #0c1228', card: 'rgba(255,255,255,0.08)', border: 'rgba(255,255,255,0.16)', grid: 'rgba(255,255,255,0.07)', text: '#f2f5ff', muted: '#aab5d3', accent: '#5ee0ff', hot: '#ff5a3c', dot: 'rgba(255,255,255,0.38)', capBg: 'linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06))', capShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 3px 0 rgba(0,0,0,0.38)', capBorder: '1px solid rgba(255,255,255,0.10)' },
-    cozy: { name: 'Cozy', bg: 'linear-gradient(135deg, #f1eadc, #ebe1cc)', card: '#fbf7ef', border: '#dccdb3', grid: 'rgba(43,33,22,0.09)', text: '#2b2116', muted: '#6a5a46', accent: '#1f7a6d', hot: '#c42e1a', dot: '#b3a284', capBg: 'linear-gradient(180deg, #fffdf8, #f2eadb)', capShadow: 'inset 0 1px 0 #ffffff, 0 3px 0 #d3c2a4', capBorder: '1px solid #dccdb3' }
+  // ---------- Cài đặt › Giao diện: lưu trong layout.json ("appearance") để điện thoại cũng đọc được ----------
+  // Bán kính (radius) là cỡ trên khung xem trước, nhỏ hơn trên điện thoại thật khoảng 0.6 lần.
+  const DARK = { text: '#F2F5FF', muted: '#A9B2CC', off: 'rgba(255,255,255,.10)', grid: 'rgba(255,255,255,.05)', accent: '#5EE0FF', mid: '#FFB020', hot: '#FF5A3C', dot: 'rgba(255,255,255,.38)' };
+  const LOOKS = {
+    glass: Object.assign({}, DARK, { name: 'Liquid glass', desc: 'Kính trong, viền sáng, nền có quầng màu', radius: 14,
+      card: 'linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.035) 45%,rgba(255,255,255,.06))', cardShadow: 'inset 0 1px 0 rgba(255,255,255,.30), inset 0 0 0 1px rgba(255,255,255,.08), 0 8px 20px rgba(0,0,0,.30)',
+      capBg: 'linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06))', capShadow: 'inset 0 1px 0 rgba(255,255,255,.25), 0 3px 0 rgba(0,0,0,.38)' }),
+    flat: Object.assign({}, DARK, { name: 'Đồng hồ đo đặc', desc: 'Khối đặc, phẳng, số to dễ đọc', radius: 9, card: '#141A26', cardShadow: 'none',
+      capBg: '#1C2433', capShadow: '0 3px 0 rgba(0,0,0,.45)' }),
+    hud: Object.assign({}, DARK, { name: 'HUD mảnh', desc: 'Viền mảnh, góc nhấn như màn điều khiển', radius: 3, card: 'rgba(94,224,255,.025)', cardShadow: 'inset 0 0 0 1px rgba(94,224,255,.22)',
+      grid: 'rgba(94,224,255,.06)', capBg: 'rgba(94,224,255,.06)', capShadow: 'inset 0 0 0 1px rgba(94,224,255,.35)' }),
+    light: { name: 'Sáng ấm', desc: 'Nền kem, chữ nâu, dễ nhìn ban ngày', own: '#EFE8DA', radius: 11, card: '#FBF7EF', cardShadow: '0 4px 12px rgba(80,60,30,.08)',
+      text: '#2B2116', muted: '#6A5A46', off: '#E6DCC8', grid: 'rgba(43,33,22,.07)', accent: '#1F7A6D', mid: '#B86E00', hot: '#C42E1A', dot: '#B3A284',
+      capBg: 'linear-gradient(180deg,#FFFDF8,#F2EADB)', capShadow: 'inset 0 1px 0 #fff, 0 3px 0 #D3C2A4' },
+    server: { name: 'Phòng máy chủ', desc: 'Xám than, nhấn tím, gọn như bảng giám sát', own: '#0F1013', radius: 8, card: '#17181D', cardShadow: 'inset 0 0 0 1px #26272F',
+      text: '#ECECF1', muted: '#9A9BA8', off: '#2A2B33', grid: 'rgba(255,255,255,.04)', accent: '#A78BFA', mid: '#FFB020', hot: '#FF5A5F', dot: '#4A4B57',
+      capBg: '#202128', capShadow: 'inset 0 0 0 1px #2E2F38, 0 3px 0 rgba(0,0,0,.5)' },
+    home: { name: 'Nhà thông minh', desc: 'Đen ấm, bo tròn lớn, nhấn vàng', own: 'radial-gradient(320px 230px at 88% 0%, rgba(245,194,107,.12), transparent 70%), #0A0A0A', radius: 18,
+      card: '#161616', cardShadow: 'inset 0 1px 0 rgba(255,255,255,.05)', text: '#F5F5F4', muted: '#A3A3A0', off: '#2A2A2A', grid: 'rgba(255,255,255,.04)', accent: '#F5C26B', mid: '#FF8A3D', hot: '#FF4D3D', dot: '#4A4A48',
+      capBg: '#1F1F1F', capShadow: 'inset 0 1px 0 rgba(255,255,255,.06), 0 3px 0 rgba(0,0,0,.5)' },
+    pastel: { name: 'Pastel y tế', desc: 'Tím nhạt, thẻ trắng, mềm mắt', own: 'linear-gradient(160deg,#F2EFFD,#E6E1FA)', radius: 15, card: '#FFFFFF', cardShadow: '0 6px 16px rgba(80,60,160,.08)',
+      text: '#1E1B3A', muted: '#5F5B84', off: '#E6E2F6', grid: 'rgba(30,27,58,.05)', accent: '#6B4EFF', mid: '#C26A00', hot: '#D93A40', dot: '#BDB6E3',
+      capBg: '#FFFFFF', capShadow: '0 1px 0 #fff inset, 0 3px 0 #D9D2F3' },
+    mini: { name: 'Tối giản trắng', desc: 'Trắng xám, viền mảnh, nhấn xanh', own: '#F3F4F6', radius: 6, card: '#FFFFFF', cardShadow: 'inset 0 0 0 1px #E5E7EB',
+      text: '#111318', muted: '#5F6673', off: '#E5E7EB', grid: 'rgba(17,19,24,.05)', accent: '#2F6BFF', mid: '#B45309', hot: '#DC2626', dot: '#C4C8CF',
+      capBg: '#FFFFFF', capShadow: 'inset 0 0 0 1px #E5E7EB, 0 2px 0 #E5E7EB' }
   };
+  const FONTS = {
+    A: { name: 'Be Vietnam Pro', num: 'JetBrains Mono', desc: 'Chữ Việt rõ, số kiểu máy' },
+    F: { name: 'Lexend', num: 'Roboto Mono', desc: 'Rộng, thoáng, dễ đọc xa' },
+    G: { name: 'Nunito', num: 'Nunito', desc: 'Tròn, mềm, thân thiện' },
+    I: { name: 'Roboto', num: 'Roboto Mono', desc: 'Quen thuộc như Android' }
+  };
+  const BGS = {
+    graphite: { name: 'Than chì', base: '#0E1014', a: 'rgba(255,244,230,.10)', b: 'rgba(94,224,255,.10)' },
+    ember: { name: 'Than hồng', base: '#120C0B', a: 'rgba(255,140,60,.26)', b: 'rgba(200,60,90,.20)' },
+    forest: { name: 'Rừng đêm', base: '#06110F', a: 'rgba(60,220,160,.20)', b: 'rgba(30,150,170,.22)' },
+    ocean: { name: 'Biển sâu', base: '#060C18', a: 'rgba(40,110,255,.28)', b: 'rgba(0,200,220,.18)' },
+    violet: { name: 'Tím–xanh', base: '#090D1A', a: 'rgba(124,92,255,.38)', b: 'rgba(28,168,222,.32)' }
+  };
+  const BARS = {
+    smooth: { name: 'Thanh trơn', desc: 'Một thanh liền' },
+    battery: { name: 'Khối pin', desc: '10 khối như vạch pin' },
+    ring: { name: 'Vòng tròn', desc: 'RAM, ổ đĩa thành vòng' },
+    arc: { name: 'Cung đồng hồ', desc: 'Cung 3/4 như kim đồng hồ' },
+    ticks: { name: 'Vạch chia', desc: 'Nhiều vạch mảnh' }
+  };
+  const DEF_LOOK = { theme: 'glass', font: 'A', bg: 'graphite', bar: 'smooth' };
+  const LOOK_SETS = { theme: LOOKS, font: FONTS, bg: BGS, bar: BARS };
+
+  /// Giao diện đang chọn; giá trị lạ trong layout.json thì về mặc định.
+  function look() {
+    const a = (st.layout && st.layout.appearance) || {}, r = {};
+    for (const k in DEF_LOOK) r[k] = Object.hasOwn(LOOK_SETS[k], a[k]) ? a[k] : DEF_LOOK[k];
+    return r;
+  }
+
+  /// Nền màn hình. s là tỉ lệ so với điện thoại thật (xem trước 0.6, ảnh nhỏ 0.1, cả Studio 1.6).
+  function lookBg(theme, bgKey, s) {
+    const L = LOOKS[theme], B = BGS[bgKey], px = (v) => Math.round(v * s) + 'px';
+    if (L.own) return L.own;
+    if (theme === 'flat') return B.base;
+    if (theme === 'hud') return `linear-gradient(rgba(94,224,255,.04) 1px, transparent 1px) 0 0/100% ${px(32)}, linear-gradient(90deg, rgba(94,224,255,.04) 1px, transparent 1px) 0 0/${px(32)} 100%, ${B.base}`;
+    return `radial-gradient(${px(620)} ${px(420)} at 10% 6%, ${B.a}, transparent 70%), radial-gradient(${px(760)} ${px(520)} at 98% 104%, ${B.b}, transparent 70%), ${B.base}`;
+  }
+
+  function applyLook() {
+    const a = look(), h = document.documentElement;
+    h.dataset.look = a.theme;
+    h.dataset.font = a.font;
+    if (LOOKS[a.theme].own) h.style.removeProperty('--app-bg');
+    else h.style.setProperty('--app-bg', lookBg(a.theme, a.bg, 1.6));
+  }
+
+  function setLook(k, v) {
+    if (look()[k] === v) return;
+    commit(() => { st.layout.appearance = Object.assign(look(), { [k]: v }); });
+  }
+
+  // ---------- thanh số liệu (RAM, ổ đĩa, CPU, GPU) ----------
+  const PCT = { cpu: 31, gpu: 42, ram: 40, disks: 63 };
+  const DISKS = [['C', 63], ['D', 81], ['E', 47]];
+  const heat = (p, L) => (p >= 90 ? L.hot : p >= 75 ? L.mid : L.accent);
+  const round = (bar) => bar === 'ring' || bar === 'arc';
+
+  function line(p, bar, L) {
+    const c = heat(p, L);
+    if (bar === 'battery' || bar === 'ticks') {
+      const n = bar === 'battery' ? 10 : 24, on = Math.round(p / 100 * n);
+      return `<span class="bar ${bar}">${Array.from({ length: n }, (_, i) => `<i style="background:${i < on ? c : L.off}"></i>`).join('')}</span>`;
+    }
+    return `<span class="bar" style="background:${L.off}"><i style="width:${p}%;background:${c}"></i></span>`;
+  }
+
+  /// Vòng tròn hoặc cung 3/4 (r = 50 trong khung 120, chu vi 314.16).
+  function gauge(p, size, bar, L, label) {
+    const C = 314.16, sweep = bar === 'arc' ? 0.75 * C : C, rot = bar === 'arc' ? 'rotate(135 60 60)' : 'rotate(-90 60 60)';
+    return `<span class="gauge" style="width:${size}px;height:${size}px"><svg viewBox="0 0 120 120" aria-hidden="true"><g transform="${rot}" fill="none" stroke-width="12" stroke-linecap="round">` +
+      `<circle cx="60" cy="60" r="50" stroke="${L.off}" stroke-dasharray="${sweep.toFixed(1)} ${C}"/><circle cx="60" cy="60" r="50" stroke="${heat(p, L)}" stroke-dasharray="${(p / 100 * sweep).toFixed(1)} ${C}"/></g></svg>` +
+      `<span class="gauge-t">${label ? `<small>${label}</small>` : ''}<b style="font-size:${Math.max(9, Math.round(size * 0.22))}px">${p}%</b></span></span>`;
+  }
+
+  /// Phần thanh trong ô widget. full = true: thanh đã đủ thông tin nên ẩn chữ số và dòng phụ.
+  function meter(kind, pw, ph, L, bar) {
+    if (!(kind in PCT) || ph < 44) return { html: '', full: false };
+    if (kind === 'disks') {
+      if (round(bar) && ph >= 90 && pw >= 150) {
+        const s = Math.floor(Math.min(ph - 30, (pw - 36) / 3, 72));
+        return { html: `<span class="gauges">${DISKS.map(([d, v]) => gauge(v, s, bar, L, d)).join('')}</span>`, full: true };
+      }
+      if (ph >= 80) return { html: `<span class="drows">${DISKS.map(([d, v]) => `<span class="drow"><b>${d}</b>${line(v, round(bar) ? 'smooth' : bar, L)}<b>${v}%</b></span>`).join('')}</span>`, full: true };
+    }
+    const rs = Math.floor(Math.min(ph - 62, pw - 20, 72)); // chừa chỗ cho tên và số
+    if (kind === 'ram' && round(bar) && rs >= 40) return { html: `<span class="gauges">${gauge(PCT.ram, rs, bar, L, '')}</span>`, full: false, noSub: true };
+    return { html: line(PCT[kind], round(bar) ? 'smooth' : bar, L), full: false };
+  }
 
   // ---------- khóa Studio (lấy từ link agent in ra) ----------
   const m = /k=([0-9a-f]{32})/.exec(location.hash);
@@ -64,7 +176,7 @@
 
   // ---------- trạng thái ----------
   const st = {
-    layout: null, pageIdx: 0, sel: null, theme: localStorage.getItem('deck-theme') || 'glass',
+    layout: null, pageIdx: 0, sel: null,
     lib: 'key', q: '', showJson: false, pane: null, hist: [], saving: false, savedAt: '', saveError: '',
     lastSaved: '', status: null, conn: 'ok', focusId: null
   };
@@ -252,7 +364,7 @@
     drag.ghost = Object.assign({ ok }, c);
     const el = $('grid').querySelector(`.tile[data-id="${drag.id}"]`);
     if (!el) return;
-    const T = THEMES[st.theme];
+    const T = LOOKS[look().theme];
     Object.assign(el.style, {
       left: (c.x * g.cw + 3) + 'px', top: (c.y * g.ch + 3) + 'px',
       width: (c.w * g.cw - 6) + 'px', height: (c.h * g.ch - 6) + 'px',
@@ -312,7 +424,7 @@
   }
 
   function renderGrid() {
-    const p = page(), T = THEMES[st.theme], g = geom();
+    const p = page(), a = look(), T = LOOKS[a.theme], g = geom();
     const grid = $('grid');
     grid.style.backgroundImage = `linear-gradient(to right, ${T.grid} 1px, transparent 1px), linear-gradient(to bottom, ${T.grid} 1px, transparent 1px)`;
     grid.style.backgroundSize = `${g.cw}px ${g.ch}px`;
@@ -324,17 +436,17 @@
       let inner;
       if (key) {
         const cap = Math.max(26, Math.min(ph - 18, pw - 8, 60));
-        inner = `<span class="cap-wrap"><span class="cap" style="width:${cap}px;height:${cap}px;background:${T.capBg};box-shadow:${T.capShadow};border:${T.capBorder}">${svg(c.icon)}</span><span class="key-lbl" style="color:${T.muted}">${esc(name)}</span></span>`;
+        inner = `<span class="cap-wrap"><span class="cap" style="width:${cap}px;height:${cap}px;border-radius:${Math.min(14, T.radius + 4)}px;background:${T.capBg};box-shadow:${T.capShadow}">${svg(c.icon)}</span><span class="key-lbl" style="color:${T.muted}">${esc(name)}</span></span>`;
       } else {
-        const s = sample(w.kind);
+        const s = sample(w.kind), m = meter(w.kind, pw, ph, T, a.bar);
         const vSize = Math.max(12, Math.min(26, Math.round(Math.min(ph * 0.34, pw * 0.15))));
-        const showLabel = w.w >= 2 && w.h >= 2, showSub = w.h >= 3 || (w.w >= 4 && w.h >= 2);
-        inner = `<span class="lbl" style="color:${T.muted}">${svg(c.icon)}${showLabel ? esc(name) : ''}</span>` +
-          `<span class="val" style="font-size:${vSize}px">${esc(s[0])}</span>` +
-          (showSub ? `<span class="sub" style="color:${T.muted}">${esc(s[1])}</span>` : '');
+        const showLabel = w.w >= 2 && w.h >= 2, showSub = !m.full && !m.noSub && (!m.html || ph >= 100) && (w.h >= 3 || (w.w >= 4 && w.h >= 2));
+        inner = `<span class="lbl" style="color:${T.muted}">${svg(c.icon)}${showLabel || m.full ? esc(name) : ''}</span>` +
+          (m.full ? '' : `<span class="val" style="font-size:${vSize}px">${esc(s[0])}</span>`) +
+          (showSub ? `<span class="sub" style="color:${T.muted}">${esc(s[1])}</span>` : '') + m.html;
       }
-      return `<div class="tile" data-id="${w._id}" style="left:${w.x * g.cw + 3}px;top:${w.y * g.ch + 3}px;width:${pw}px;height:${ph}px;` +
-        `background:${key ? 'transparent' : T.card};border:1px solid ${key ? 'transparent' : T.border};outline:${sel ? '2px solid ' + T.accent : 'none'};outline-offset:1px">` +
+      return `<div class="tile" data-id="${w._id}" style="left:${w.x * g.cw + 3}px;top:${w.y * g.ch + 3}px;width:${pw}px;height:${ph}px;border-radius:${T.radius}px;` +
+        `background:${key ? 'transparent' : T.card};box-shadow:${key ? 'none' : T.cardShadow};outline:${sel ? '2px solid ' + T.accent : 'none'};outline-offset:1px">` +
         `<button type="button" class="body" data-act="tile" aria-label="${esc(aria)}" aria-pressed="${sel}" style="color:${T.text}">${inner}</button>` +
         (sel ? `<button type="button" class="grip" data-act="grip" aria-label="Đổi cỡ ${esc(name)}" style="color:${T.accent}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M12 3v9H3M12 8l-4 4"/></svg></button>` : '') +
         '</div>';
@@ -348,9 +460,9 @@
   }
 
   function renderScreen() {
-    const T = THEMES[st.theme];
+    const a = look(), T = LOOKS[a.theme];
     const scr = $('screen');
-    scr.style.background = T.bg;
+    scr.style.background = lookBg(a.theme, a.bg, 0.6);
     scr.style.color = T.text;
     const d = new Date();
     $('mock-clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -359,8 +471,7 @@
     $('mock-pc').textContent = st.status ? st.status.machine : '';
     $('mock-dots').innerHTML = st.layout.pages.map((_, i) =>
       `<i style="width:${i === st.pageIdx ? 15 : 5}px;background:${i === st.pageIdx ? T.accent : T.dot}"></i>`).join('');
-    $('theme-switch').innerHTML = Object.keys(THEMES).map((k) =>
-      `<button type="button" data-theme="${k}" aria-pressed="${k === st.theme}">${THEMES[k].name}</button>`).join('');
+    $('look-name').textContent = T.name + ' · ' + FONTS[a.font].name + (T.own ? '' : ' · ' + BGS[a.bg].name) + ' · ' + BARS[a.bar].name;
     const p = page();
     $('grid-note').textContent = `Lưới ${p.cols} × ${p.rows} ô · chấm dưới cùng là các trang, trên điện thoại vuốt ngang để đổi trang`;
   }
@@ -389,6 +500,30 @@
         `<button type="button" class="grip" data-grip="${i}" aria-label="Đổi thứ tự trang ${name}: kéo, hoặc phím mũi tên lên/xuống" title="Kéo để đổi thứ tự">${svg('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button></div>`;
     }).join(''));
     $('nav-connect').setAttribute('aria-pressed', String(st.pane === 'connect'));
+    $('nav-look').setAttribute('aria-pressed', String(st.pane === 'look'));
+  }
+
+  function renderLook() {
+    const a = look(), own = !!LOOKS[a.theme].own;
+    const opt = (k, v, vis, title, desc, dis) =>
+      `<button type="button" class="opt" data-look-k="${k}" data-look-v="${v}" aria-pressed="${a[k] === v}"${dis ? ' disabled' : ''}>${vis}<span><b>${title}</b><small>${desc}</small></span></button>`;
+    const sec = (h, note, items) => `<section class="look-sec panel"><h2>${h}${note ? `<small>${note}</small>` : ''}</h2><div class="opt-grid">${items}</div></section>`;
+    const thumb = (k) => {
+      const L = LOOKS[k], cell = `<i style="background:${L.card};box-shadow:${L.cardShadow};border-radius:${Math.max(2, Math.round(L.radius / 3))}px"></i>`;
+      return `<span class="thumb" aria-hidden="true" style="background:${lookBg(k, a.bg, 0.12)}">${cell.repeat(4)}</span>`;
+    };
+    const L = LOOKS[a.theme];
+    const swatch = (k) => `<span class="swatch" aria-hidden="true" style="background:${lookBg('glass', k, 0.1)}"></span>`;
+    const demo = (k) => `<span class="bar-demo" aria-hidden="true">${round(k) ? gauge(63, 40, k, L, '') : `<span style="width:80px">${line(63, k, L)}</span>`}</span>`;
+    setHtml($('look-body'),
+      sec('Theme', '8 kiểu, mỗi kiểu có màu chữ và màu nhấn riêng', Object.keys(LOOKS).map((k) => opt('theme', k, thumb(k), LOOKS[k].name, LOOKS[k].desc)).join('')) +
+      sec('Font', 'đều có đủ dấu tiếng Việt', Object.keys(FONTS).map((k) => {
+        const f = FONTS[k];
+        return opt('font', k, `<span class="font-sample" aria-hidden="true" style="font-family:'${f.name}'"><span>Aa Ơư</span><em style="font-family:'${f.num}'">12.8</em></span>`, f.name, f.desc + (f.num !== f.name ? ' · số: ' + f.num : ''));
+      }).join('')) +
+      sec('Nền', own ? 'theme ' + L.name + ' có nền riêng, mục này dùng cho Liquid glass, Đồng hồ đo đặc và HUD mảnh' : 'dùng cho Liquid glass, Đồng hồ đo đặc và HUD mảnh',
+        Object.keys(BGS).map((k) => opt('bg', k, swatch(k), BGS[k].name, '', own)).join('')) +
+      sec('Thanh', 'cho RAM và ổ đĩa; CPU, GPU dùng thanh trơn khi chọn vòng hoặc cung', Object.keys(BARS).map((k) => opt('bar', k, demo(k), BARS[k].name, BARS[k].desc)).join('')));
   }
 
   function renderSync() {
@@ -697,9 +832,17 @@
     if (!st.layout) return;
     $('editor').hidden = !!st.pane;
     $('connect').hidden = st.pane !== 'connect';
+    $('look').hidden = st.pane !== 'look';
+    applyLook();
     renderSide();
     renderBanner();
     if (st.pane === 'connect') { renderConnect(); return; }
+    // Trang Giao diện mượn khung điện thoại của trình chỉnh trang để xem trước (chỉ xem, không kéo thả).
+    const frame = $('frame'), inLook = st.pane === 'look';
+    if (inLook && frame.parentNode !== $('look-preview')) $('look-preview').appendChild(frame);
+    if (!inLook && frame.parentNode === $('look-preview')) document.querySelector('.preview-bar').after(frame);
+    frame.inert = inLook;
+    if (inLook) { renderScreen(); renderGrid(); renderLook(); return; }
     renderTop();
     renderScreen();
     renderGrid();
@@ -826,12 +969,17 @@
     commit(() => { st.layout.pages.splice(st.pageIdx, 1); st.pageIdx = Math.max(0, st.pageIdx - 1); st.sel = null; });
     toast('Đã xóa trang ' + name + '. Bấm Hoàn tác nếu nhầm.');
   });
-  $('theme-switch').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-theme]');
-    if (!b) return;
-    st.theme = b.dataset.theme;
-    localStorage.setItem('deck-theme', st.theme);
-    render();
+  const openLook = () => { st.pane = st.pane === 'look' ? null : 'look'; st.sel = null; render(); };
+  $('nav-look').addEventListener('click', openLook);
+  $('go-look').addEventListener('click', openLook);
+  $('look-body').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-look-k]');
+    if (b && !b.disabled) setLook(b.dataset.lookK, b.dataset.lookV);
+  });
+  $('look-reset').addEventListener('click', () => {
+    if (!st.layout.appearance) return;
+    commit(() => { delete st.layout.appearance; });
+    toast('Đã về mặc định: Liquid glass, Be Vietnam Pro, Than chì, Thanh trơn');
   });
   $('lib-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-lib]');
@@ -953,7 +1101,7 @@
       return;
     }
     setInterval(pollStatus, 2000);
-    setInterval(() => { if (!drag && !st.pane && st.layout) { renderScreen(); } }, 30000);
+    setInterval(() => { if (!drag && (!st.pane || st.pane === 'look') && st.layout) { renderScreen(); } }, 30000);
   }
   start();
 })();

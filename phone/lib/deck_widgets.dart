@@ -144,15 +144,9 @@ class DeckCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(t.radius),
-        border: Border.all(color: t.border),
-      ),
-      child: child,
-    );
+    final box = Container(padding: padding, decoration: t.cardDecoration, child: child);
+    if (t.key != 'hud') return box;
+    return CustomPaint(foregroundPainter: HudCorners(t.accent), child: box);
   }
 }
 
@@ -236,6 +230,67 @@ class BarMeter extends StatelessWidget {
             child: Container(height: height, color: color),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Thanh mức dùng theo kiểu chọn trong Studio: thanh trơn, khối pin hoặc vạch chia.
+/// Kiểu vòng/cung chỉ dùng ở RAM và ổ đĩa (qua Gauge); ở đây chúng hiện thành thanh trơn.
+class LevelBar extends StatelessWidget {
+  const LevelBar({super.key, required this.t, required this.value, required this.color, this.height = 8});
+
+  final DeckTheme t;
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (t.bar != 'battery' && t.bar != 'ticks') return BarMeter(t: t, value: value, color: color, height: height);
+    final battery = t.bar == 'battery';
+    final n = battery ? 10 : 24;
+    final on = (clampD(value, 0, 100) / 100 * n).round();
+    return SizedBox(
+      height: battery ? height + 3 : height + 5,
+      child: Row(
+        children: [
+          for (var i = 0; i < n; i++) ...[
+            if (i > 0) SizedBox(width: battery ? 3 : 2),
+            Expanded(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: i < on ? color : t.track,
+                  borderRadius: BorderRadius.circular(battery ? 2 : 1),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Vòng tròn hoặc cung 3/4 với chữ ở giữa, tự vừa ô vuông lớn nhất có thể.
+class Gauge extends StatelessWidget {
+  const Gauge({super.key, required this.t, required this.value, required this.color, required this.child});
+
+  final DeckTheme t;
+  final double value;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: CustomPaint(
+        painter: GaugePainter(value: value, color: color, track: t.track, arc: t.bar == 'arc'),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: child)),
+        ),
       ),
     );
   }
@@ -436,6 +491,8 @@ class CpuWidget extends StatelessWidget {
                     color: color),
               ),
             ),
+            LevelBar(t: t, value: l, color: color, height: 6),
+            const SizedBox(height: 6),
             Expanded(
               flex: 2,
               child: Sparkline(data: history, color: color, maxY: 100),
@@ -827,14 +884,27 @@ class RamWidget extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: BigValue(
-                    t: t, value: pct.round().toString(), unit: '%', color: color),
+            if (t.roundBar)
+              Expanded(
+                child: Center(
+                  child: Gauge(
+                    t: t,
+                    value: pct,
+                    color: color,
+                    child: Text('${pct.round()}%', style: t.ts(40, w: FontWeight.w700, color: color, tabular: true)),
+                  ),
+                ),
+              )
+            else ...[
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: BigValue(
+                      t: t, value: pct.round().toString(), unit: '%', color: color),
+                ),
               ),
-            ),
-            BarMeter(t: t, value: pct, color: color),
+              LevelBar(t: t, value: pct, color: color),
+            ],
           ],
         ),
       ),
@@ -857,6 +927,49 @@ class DisksWidget extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: LayoutBuilder(
         builder: (context, c) {
+          // Kiểu vòng/cung: các ổ đứng cạnh nhau, mỗi ổ rộng ít nhất 64px. Ô quá thấp thì về kiểu thanh.
+          if (t.roundBar && c.maxHeight >= 100) {
+            final shown = disks.take(math.max(1, (c.maxWidth / 64).floor())).toList();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionLabel('Ổ đĩa', t: t),
+                const SizedBox(height: 8),
+                if (shown.isEmpty) Text('Chưa có dữ liệu', style: t.ts(12, color: t.muted)),
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (final d in shown)
+                        Expanded(
+                          child: Semantics(
+                            container: true,
+                            excludeSemantics: true,
+                            label: 'Ổ ${d.name} ${d.pct.round()} phần trăm',
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                                    child: Center(child: Gauge(
+                                      t: t,
+                                      value: d.pct,
+                                      color: t.level(d.pct),
+                                      child: Text('${d.pct.round()}%', style: t.ts(22, w: FontWeight.w700, tabular: true)),
+                                    )),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.ts(12, color: t.muted)),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
           // Mỗi ổ cao khoảng 38px, phần tiêu đề khoảng 24px; cả hai nở ra theo cỡ chữ người dùng.
           final s = math.max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
           final n = math.max(1, ((c.maxHeight - 24 * s) / (38 * s)).floor());
@@ -891,12 +1004,7 @@ class DisksWidget extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      BarMeter(
-                        t: t,
-                        value: d.pct,
-                        color: d.pct >= 90 ? t.hot : t.accent,
-                        height: 6,
-                      ),
+                      LevelBar(t: t, value: d.pct, color: t.level(d.pct), height: 6),
                     ],
                   ),
                 ),

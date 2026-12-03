@@ -55,7 +55,8 @@ class Connection extends ChangeNotifier {
   String machine = ''; // tên máy tính, nhận trong tin "welcome"
 
   bool get viaUsb => ip == usbHost;
-  String themeKey = 'glass';
+  /// Mục "appearance" trong layout (theme, font, bg, bar), chọn trong Studio. Nhớ lại để lần mở sau hiện đúng ngay.
+  Map<String, String> look = const {};
   bool autoConnect = false;
 
   WebSocketChannel? _ch;
@@ -74,7 +75,7 @@ class Connection extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     ip = p.getString('ip') ?? '';
     code = p.getString('code') ?? '';
-    themeKey = p.getString('theme') ?? 'glass';
+    look = _lookFrom(_tryDecode(p.getString('look')));
     autoConnect = p.getBool('auto') ?? false;
   }
 
@@ -82,15 +83,23 @@ class Connection extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     await p.setString('ip', ip);
     await p.setString('code', code);
-    await p.setString('theme', themeKey);
+    await p.setString('look', jsonEncode(look));
     await p.setBool('auto', autoConnect);
   }
 
-  void setTheme(String key) {
-    themeKey = key;
-    notifyListeners();
-    _savePrefs();
+  static Object? _tryDecode(String? s) {
+    try {
+      return s == null ? null : jsonDecode(s);
+    } catch (_) {
+      return null;
+    }
   }
+
+  static Map<String, String> _lookFrom(Object? a) => {
+        if (a is Map)
+          for (final e in a.entries)
+            if (e.key is String && e.value is String) e.key as String: e.value as String,
+      };
 
   // ------------------------------------------------------------ Kết nối
 
@@ -244,6 +253,11 @@ class Connection extends ChangeNotifier {
         final l = m['layout'];
         if (l is Map<String, dynamic>) {
           layout = LayoutSpec.fromJson(l);
+          final a = _lookFrom(l['appearance']);
+          if (!mapEquals(a, look)) {
+            look = a;
+            _savePrefs();
+          }
         }
         break;
 

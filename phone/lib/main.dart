@@ -36,7 +36,7 @@ class DeckApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: conn,
       builder: (context, _) {
-        final t = DeckTheme.byKey(conn.themeKey);
+        final t = DeckTheme.fromLook(conn.look);
         final brightness = t.dark ? Brightness.dark : Brightness.light;
         return MaterialApp(
           title: 'DeckApp',

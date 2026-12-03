@@ -84,14 +84,8 @@ class _DeckScreenState extends State<DeckScreen> {
               ],
             ),
           ),
+          // Giao diện đổi trong Studio trên máy tính (Cài đặt › Giao diện), không đổi ở đây.
           const SizedBox(width: 6),
-          IconButton(
-            tooltip: 'Đổi sang giao diện ${t.next.name}',
-            onPressed: () => conn.setTheme(t.next.key),
-            color: t.muted,
-            iconSize: 20,
-            icon: Icon(t.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-          ),
           IconButton(
             tooltip: 'Ngắt kết nối',
             onPressed: conn.disconnect,
@@ -153,7 +147,7 @@ class _DeckScreenState extends State<DeckScreen> {
     return Semantics(
       liveRegion: true,
       child: Container(
-        color: t.bgColors[1].withValues(alpha: 0.9),
+        color: t.base.withValues(alpha: 0.9),
         alignment: Alignment.center,
         child: Column(
           mainAxisSize: MainAxisSize.min,
