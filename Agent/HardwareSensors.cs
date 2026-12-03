@@ -13,6 +13,23 @@ public sealed class HardwareSensors
 
     public HardwareSensors() => _pc.Open();
 
+    /// <summary>Lần đọc gần nhất có nhiệt độ CPU không (cho Studio biết có cần hướng dẫn bật không).</summary>
+    public bool CpuTempOk { get; private set; }
+
+    /// <summary>Driver PawnIO đã cài chưa: bộ cài tạo khóa dịch vụ này trong registry.</summary>
+    public static bool PawnIoInstalled
+    {
+        get
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO");
+            return key != null;
+        }
+    }
+
+    public static bool IsAdmin =>
+        new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+
     public (double? CpuTemp, double? GpuLoad, double? GpuTemp) Read()
     {
         double? cpuTemp = null;
@@ -32,6 +49,7 @@ public sealed class HardwareSensors
             }
         }
 
+        CpuTempOk = cpuTemp != null;
         return (cpuTemp,
             gpu == null ? null : Pick(gpu, SensorType.Load, "GPU Core", "D3D 3D"),
             gpu == null ? null : Pick(gpu, SensorType.Temperature, "GPU Core", "GPU Hot Spot"));
@@ -51,7 +69,10 @@ public sealed class HardwareSensors
     {
         var (cpu, load, temp) = Read();
         string Show(double? v, string unit) => v is { } x ? $"{x:0}{unit}" : "không đọc được";
-        Console.WriteLine($"  Nhiệt độ CPU: {Show(cpu, "°C")}{(cpu == null ? " (thử chạy DeckAgent bằng quyền Admin)" : "")}");
+        var hint = cpu != null ? "" :
+            !PawnIoInstalled ? " (cần cài driver PawnIO, xem Studio › Kết nối thiết bị)" :
+            !IsAdmin ? " (cần chạy DeckAgent bằng quyền Admin)" : "";
+        Console.WriteLine($"  Nhiệt độ CPU: {Show(cpu, "°C")}{hint}");
         Console.WriteLine($"  GPU         : tải {Show(load, "%")}, nhiệt độ {Show(temp, "°C")}");
     }
 }

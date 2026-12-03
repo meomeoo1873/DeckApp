@@ -319,14 +319,26 @@
     $('grid-note').textContent = `Lưới ${p.cols} × ${p.rows} ô · chấm dưới cùng là các trang, trên điện thoại vuốt ngang để đổi trang`;
   }
 
+  // Trạng thái được hỏi lại mỗi 2 giây: chỉ thay HTML khi nội dung đổi, kẻo nút đang bấm/đang chọn bị thay mới.
+  function setHtml(el, html) {
+    if (el.dataset.html !== html) {
+      el.innerHTML = html;
+      el.dataset.html = html;
+    }
+  }
+
   function renderSide() {
     const phones = st.status ? st.status.phones : [];
-    $('devices').innerHTML =
+    let dev =
       `<div class="device">${svg('M3 7h18v10H3zM18.5 12h.01')}<span><b>Điện thoại Android</b>` +
       `<small style="color:${phones.length ? 'var(--ok)' : 'var(--muted)'}">${phones.length ? 'Đã kết nối · ' + esc(phones.map(phoneLabel).join(', ')) : 'Chưa kết nối'}</small></span></div>`;
+    if (st.status && st.status.cpuTemp && !st.status.cpuTemp.ok) {
+      dev += `<button type="button" class="side-btn" data-goto="connect" style="color:var(--warn);font-weight:500;justify-content:flex-start">${svg('M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z')}Nhiệt độ CPU chưa bật · xem cách bật</button>`;
+    }
+    setHtml($('devices'), dev);
     $('page-count').textContent = st.layout.pages.length + ' trang';
-    $('pages').innerHTML = st.layout.pages.map((p, i) =>
-      `<button type="button" class="side-btn" data-page="${i}" aria-pressed="${!st.pane && i === st.pageIdx}"><span>${esc(p.name || 'Trang ' + (i + 1))}</span><span class="meta">${p.widgets.length} ô</span></button>`).join('');
+    setHtml($('pages'), st.layout.pages.map((p, i) =>
+      `<button type="button" class="side-btn" data-page="${i}" aria-pressed="${!st.pane && i === st.pageIdx}"><span>${esc(p.name || 'Trang ' + (i + 1))}</span><span class="meta">${p.widgets.length} ô</span></button>`).join(''));
     $('nav-connect').setAttribute('aria-pressed', String(st.pane === 'connect'));
   }
 
@@ -408,12 +420,30 @@
     return list + p('Trên điện thoại chọn tab "Cáp USB" rồi nhập mã ghép đôi (chỉ lần đầu). adb: ' + esc(u.adb));
   }
 
+  /// Hướng dẫn bật nhiệt độ CPU theo đúng bước còn thiếu trên máy này.
+  function cpuTempHtml(c) {
+    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
+    if (!c) return '';
+    if (c.ok) return `<p style="margin:0;font-size:13px;color:var(--ok)">Đang đọc được nhiệt độ CPU.</p>`;
+    if (!c.pawnio) {
+      const cmd = 'winget install namazso.PawnIO';
+      return p('Windows không cho chương trình bình thường đọc cảm biến nhiệt bên trong CPU. Cần cài driver <b>PawnIO</b> (driver chính thức mà thư viện đọc cảm biến dùng, chạy ở tầng nhân Windows). Chỉ cài một lần.') +
+        p('1. Mở PowerShell bằng quyền Admin (bấm phải nút Start › Terminal (Admin)), dán lệnh này rồi Enter:') +
+        `<div style="display:flex;gap:8px;align-items:center"><code class="input" style="display:flex;align-items:center;flex:1">${cmd}</code>` +
+        `<button type="button" class="btn" data-copy="${cmd}">Chép lệnh</button></div>` +
+        p('2. Chạy lại DeckAgent bằng quyền Admin.') +
+        p('Không cài cũng được: mọi thứ khác vẫn chạy, chỉ ô nhiệt độ CPU hiện "--".');
+    }
+    if (!c.admin) return p('Đã có driver PawnIO. Còn thiếu một bước: tắt DeckAgent rồi chạy lại bằng quyền Admin (ví dụ mở VS Code bằng "Run as administrator" rồi chạy dotnet run).');
+    return p('Đã có PawnIO và quyền Admin mà vẫn chưa đọc được: có thể thư viện chưa hỗ trợ cảm biến của CPU này.');
+  }
+
   // Kết nối qua cáp đi vào 127.0.0.1 của máy tính.
   const phoneLabel = (ip) => (/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(ip) ? 'qua cáp USB' : ip);
 
   function renderConnect() {
     const s = st.status;
-    $('connect').innerHTML = !s ? '<p class="muted">Đang lấy thông tin từ DeckAgent…</p>' :
+    setHtml($('connect'), !s ? '<p class="muted">Đang lấy thông tin từ DeckAgent…</p>' :
       '<h1>Kết nối thiết bị</h1>' +
       '<div class="panel"><h2>Điện thoại qua Wi‑Fi</h2>' +
       '<p class="muted small" style="margin:0;line-height:1.6">Điện thoại và máy tính dùng chung Wi‑Fi. Trong app DeckApp, nhập một IP bên dưới và mã ghép đôi. Sai 5 lần thì IP đó bị khóa 1 phút.</p>' +
@@ -422,7 +452,8 @@
       `<p class="muted small" style="margin:0">Cổng ${s.port}. Lần đầu nhớ mở tường lửa cho cổng này (lệnh trong README.md).</p></div>` +
       `<div class="panel"><h2>Đang kết nối</h2><p style="margin:0;font-size:13px">${s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>'}</p></div>` +
       '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
-      `<p class="muted small" style="margin:0">File layout: ${esc(s.layoutPath)}</p>`;
+      '<div class="panel" id="cpu-temp"><h2>Nhiệt độ CPU</h2>' + cpuTempHtml(s.cpuTemp) + '</div>' +
+      `<p class="muted small" style="margin:0">File layout: ${esc(s.layoutPath)}</p>`);
   }
 
   function renderBanner() {
@@ -466,6 +497,17 @@
     });
   });
   $('nav-connect').addEventListener('click', () => { st.pane = st.pane === 'connect' ? null : 'connect'; st.sel = null; render(); });
+  $('devices').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-goto]')) return;
+    st.pane = 'connect'; st.sel = null; render();
+    const el = $('cpu-temp');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('connect').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copy]');
+    if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast('Đã chép lệnh'); } catch (_) { toast('Không chép được, hãy bôi đen lệnh rồi Ctrl + C'); }
+  });
   $('page-title').addEventListener('change', (e) => {
     const v = e.target.value.trim();
     if (!v) { e.target.value = page().name; return; }

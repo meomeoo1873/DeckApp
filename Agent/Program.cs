@@ -52,7 +52,11 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseWebSockets();
-app.UseStaticFiles(); // wwwroot/studio.html, studio.css, studio.js
+// wwwroot/studio.html, studio.css, studio.js. no-cache: cập nhật agent là trình duyệt lấy Studio mới ngay.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = f => f.Context.Response.Headers.CacheControl = "no-cache"
+});
 app.MapGet("/", () => "DeckAgent đang chạy");
 app.Map("/ws", async context => await server.HandleAsync(context));
 
@@ -85,7 +89,8 @@ api.MapGet("/status", () => new
     ips = LocalIps().Select(x => new { ip = x.Ip, nic = x.Nic }),
     phones = hub.Remotes,
     layoutPath = AppConfig.LayoutPath,
-    usb = new { adb = usb.AdbPath, devices = usb.Devices }
+    usb = new { adb = usb.AdbPath, devices = usb.Devices },
+    cpuTemp = new { ok = sensors?.CpuTempOk == true, pawnio = HardwareSensors.PawnIoInstalled, admin = HardwareSensors.IsAdmin }
 });
 
 layout.Watch(hub);

@@ -474,7 +474,7 @@ class TempsWidget extends StatelessWidget {
             ),
             if (cpu == null)
               Text(
-                'CPU: chạy DeckAgent bằng quyền Admin',
+                'CPU: xem cách bật trong Studio',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.ts(11, color: t.muted),
