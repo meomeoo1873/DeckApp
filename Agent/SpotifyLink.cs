@@ -190,6 +190,28 @@ public sealed class SpotifyLink
         }
     }
 
+    /// <summary>
+    /// Phát bài thứ n trong hàng chờ (1 = bài kế tiếp). Spotify không có lệnh "nhảy tới bài trong hàng chờ",
+    /// nên bấm "bài sau" n lần: giữ nguyên danh sách và thứ tự người dùng đang thấy. Trả về true nếu hàng chờ đổi.
+    /// </summary>
+    public async Task<bool> SkipToAsync(int n)
+    {
+        if (n is < 1 or > 20 || !await EnsureTokenAsync()) return false;
+        for (var i = 0; i < n; i++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.spotify.com/v1/me/player/next");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
+            using var r = await Http.SendAsync(req);
+            if (!r.IsSuccessStatusCode)
+            {
+                Error = $"Không chuyển được bài ({(int)r.StatusCode}). Chỉ tài khoản Premium mới điều khiển được.";
+                break;
+            }
+        }
+        await Task.Delay(300); // cho Spotify cập nhật hàng chờ rồi mới đọc lại
+        return await PollAsync();
+    }
+
     public async Task SetVolumeAsync(int volume)
     {
         if (!await EnsureTokenAsync()) return;

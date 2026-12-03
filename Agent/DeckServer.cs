@@ -184,7 +184,12 @@ public sealed class DeckServer
             if (type == "action" && root.TryGetProperty("id", out var idEl))
             {
                 var id = idEl.GetString() ?? "";
-                if (id.StartsWith("media.", StringComparison.Ordinal))
+                if (id == "spotify.skip" && root.TryGetProperty("value", out var nEl) && nEl.ValueKind == JsonValueKind.Number)
+                {
+                    if (await _spotify.SkipToAsync(nEl.GetInt32())) await _hub.BroadcastAsync(_spotify.QueueJson);
+                    await _sampler.PushMediaAsync();
+                }
+                else if (id.StartsWith("media.", StringComparison.Ordinal))
                 {
                     double? value = root.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number
                         ? v.GetDouble()

@@ -38,7 +38,12 @@ Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
     case 'lyrics':
       return LyricsWidget(t: t, conn: c);
     case 'playlist':
-      return QueueWidget(t: t, queue: c.queue, mediaTitle: c.media.title);
+      return QueueWidget(
+        t: t,
+        queue: c.queue,
+        mediaTitle: c.media.title,
+        onPick: (n) => c.sendAction('spotify.skip', n),
+      );
     case 'temps':
       return TempsWidget(t: t, cpu: c.stats.cpuTemp, gpu: c.stats.gpuTemp);
     case 'ram':
@@ -431,14 +436,21 @@ class CpuWidget extends StatelessWidget {
 
 /// Bài đang phát và các bài sắp phát trong hàng chờ Spotify.
 class QueueWidget extends StatelessWidget {
-  const QueueWidget({super.key, required this.t, required this.queue, required this.mediaTitle});
+  const QueueWidget({
+    super.key,
+    required this.t,
+    required this.queue,
+    required this.mediaTitle,
+    required this.onPick,
+  });
 
   final DeckTheme t;
   final QueueInfo queue;
   final String mediaTitle;
+  final void Function(int n) onPick; // phát bài thứ n trong hàng chờ (1 = bài kế tiếp)
 
   Widget _row(QueueItem q, {required bool now, required int n}) {
-    return Container(
+    final row = Container(
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
@@ -471,6 +483,13 @@ class QueueWidget extends StatelessWidget {
           if (q.dur > 0) Text(mmss(q.dur), style: t.ts(12, color: t.muted, tabular: true)),
         ],
       ),
+    );
+    if (now) return row;
+    return Semantics(
+      button: true,
+      label: 'Phát ${q.title}',
+      excludeSemantics: true,
+      child: InkWell(borderRadius: BorderRadius.circular(10), onTap: () => onPick(n), child: row),
     );
   }
 
@@ -544,47 +563,59 @@ class _LyricsWidgetState extends State<LyricsWidget> {
             textAlign: TextAlign.center, style: widget.t.ts(14, color: widget.t.muted, height: 1.4)),
       );
 
-  Widget _synced(LyricsInfo l, double lineH) {
+  // Mỗi dòng một khóa để cuộn tới đúng dòng đang hát (dòng dài cao hơn dòng ngắn).
+  List<GlobalKey> _keys = const [];
+  List<String>? _keysFor;
+  int _shown = -2;
+
+  Widget _synced(LyricsInfo l) {
     final t = widget.t;
     final cur = l.indexAt(widget.conn.livePos);
-    return LayoutBuilder(builder: (context, c) {
-      final count = math.max(1, (c.maxHeight / lineH).floor());
-      // Dòng đang hát nằm ở dòng thứ 2 (thấy được một dòng vừa qua).
-      final first = math.max(0, math.min(cur - 1, l.lines.length - count));
-      return ClipRect(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = first; i < math.min(first + count, l.lines.length); i++)
-              SizedBox(
-                height: lineH,
-                width: double.infinity,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => widget.conn.sendAction('media.seek', l.times[i]),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 200),
-                      style: t.ts(
-                        i == cur ? 19 : 15,
-                        w: i == cur ? FontWeight.w700 : FontWeight.w500,
-                        color: i == cur ? t.accent : (i < cur ? t.muted : t.text),
-                        height: 1.15,
-                      ),
-                      child: Text(
-                        l.lines[i].isEmpty ? '♪' : l.lines[i],
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+    if (!identical(l.lines, _keysFor)) {
+      _keysFor = l.lines;
+      _keys = List.generate(l.lines.length, (_) => GlobalKey());
+      _shown = -2;
+    }
+    if (cur != _shown) {
+      _shown = cur;
+      // Cuộn sau khi vẽ xong: dòng đang hát nằm khoảng 1/4 từ trên xuống, vẫn thấy dòng vừa qua.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _keys.isEmpty ? null : _keys[math.max(0, cur)].currentContext;
+        if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(ctx,
+              alignment: 0.25, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+        }
+      });
+    }
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < l.lines.length; i++)
+            InkWell(
+              key: _keys[i],
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => widget.conn.sendAction('media.seek', l.times[i]),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44, minWidth: double.infinity),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 200),
+                    style: t.ts(
+                      i == cur ? 19 : 15,
+                      w: i == cur ? FontWeight.w700 : FontWeight.w500,
+                      color: i == cur ? t.accent : (i < cur ? t.muted : t.text),
+                      height: 1.2,
                     ),
+                    child: Text(l.lines[i].isEmpty ? '♪' : l.lines[i]),
                   ),
                 ),
               ),
-          ],
-        ),
-      );
-    });
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -592,7 +623,7 @@ class _LyricsWidgetState extends State<LyricsWidget> {
     final t = widget.t;
     final l = widget.conn.lyrics;
     final Widget body = switch (l.status) {
-      'synced' when l.lines.isNotEmpty => _synced(l, 48),
+      'synced' when l.lines.isNotEmpty => _synced(l),
       'plain' => SingleChildScrollView(
           child: Text(l.plain, style: t.ts(14, height: 1.6)),
         ),
