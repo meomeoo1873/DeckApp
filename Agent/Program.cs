@@ -22,10 +22,11 @@ if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => 
 {
     if (headless)
     {
-        // Bấm shortcut lần nữa khi DeckAgent đang chạy: mở Studio thay vì báo lỗi.
-        if (await IsDeckAgentAsync())
+        // Bấm shortcut lần nữa khi DeckAgent đang chạy: nhờ bản đang chạy hiện cửa sổ Studio thay vì báo lỗi.
+        if ((await GetLocalAsync("/"))?.StartsWith("DeckAgent", StringComparison.Ordinal) == true)
         {
-            Tray.OpenStudio(AppConfig.LoadOrCreate());
+            // Bản đang chạy là bản cũ, chưa có cửa sổ Studio: mở bằng trình duyệt
+            if (await GetLocalAsync("/studio-window") == null) Tray.OpenStudio(AppConfig.LoadOrCreate());
             return 0;
         }
         Tray.Error($"Cổng {DeckServer.Port} đang bị chương trình khác dùng. Tắt chương trình đó rồi mở lại DeckAgent.");
@@ -93,6 +94,13 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = f => f.Context.Response.Headers.CacheControl = "no-cache"
 });
 app.MapGet("/", () => "DeckAgent đang chạy");
+// DeckAgent mở lần hai gọi vào đây (chỉ từ chính máy này, xem đoạn chặn ở trên) rồi tự tắt.
+app.MapGet("/studio-window", () =>
+{
+    if (headless) Tray.ShowStudio(cfg);
+    else Tray.OpenStudio(cfg);
+    return "ok";
+});
 app.Map("/ws", async context => await server.HandleAsync(context));
 
 var api = app.MapGroup("/api").AddEndpointFilter(async (ctx, next) =>
@@ -190,7 +198,7 @@ if (headless)
 {
     Tray.Start(cfg, app.Lifetime.StopApplication);
     // Tự chạy lúc bật máy (--background) thì im lặng; người dùng tự mở từ menu Start thì mở luôn Studio.
-    if (!args.Contains("--background")) app.Lifetime.ApplicationStarted.Register(() => Tray.OpenStudio(cfg));
+    if (!args.Contains("--background")) app.Lifetime.ApplicationStarted.Register(() => Tray.ShowStudio(cfg));
 }
 app.Run();
 return 0;
@@ -198,16 +206,17 @@ return 0;
 [DllImport("kernel32.dll")]
 static extern IntPtr GetConsoleWindow();
 
-static async Task<bool> IsDeckAgentAsync()
+// Hỏi DeckAgent đang chạy trên máy này; lỗi hoặc không có trang đó thì trả về null.
+static async Task<string?> GetLocalAsync(string path)
 {
     try
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-        return (await http.GetStringAsync($"http://localhost:{DeckServer.Port}/")).StartsWith("DeckAgent", StringComparison.Ordinal);
+        return await http.GetStringAsync($"http://localhost:{DeckServer.Port}{path}");
     }
     catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
     {
-        return false;
+        return null;
     }
 }
 

@@ -10,6 +10,8 @@ namespace DeckAgent;
 public sealed class HardwareSensors
 {
     private readonly Computer _pc = new() { IsCpuEnabled = true, IsGpuEnabled = true };
+    // Thư viện không chịu được hai luồng đọc cùng lúc (Sampler và dòng in lúc khởi động): đọc lần lượt
+    private readonly Lock _gate = new();
 
     public HardwareSensors() => _pc.Open();
 
@@ -31,6 +33,11 @@ public sealed class HardwareSensors
             .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
 
     public (double? CpuTemp, double? GpuLoad, double? GpuTemp) Read()
+    {
+        lock (_gate) return ReadLocked();
+    }
+
+    private (double? CpuTemp, double? GpuLoad, double? GpuTemp) ReadLocked()
     {
         double? cpuTemp = null;
         IHardware? gpu = null;
