@@ -7,6 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>DeckAgent</RootNamespace>
     <AssemblyName>DeckAgent</AssemblyName>
+    <!-- Icon của DeckAgent.exe, tạo từ v3/A3-glass.svg -->
+    <ApplicationIcon>deck.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
