@@ -157,7 +157,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                     '2. Cắm cáp truyền dữ liệu vào máy tính đang chạy DeckAgent.\n'
                                     '3. Bấm "Cho phép" khi điện thoại hỏi, tích "Luôn cho phép".'
                                 : '1. Chạy DeckAgent trên máy tính.\n'
-                                    '2. Nhập địa chỉ IP và mã ghép đôi hiện trong cửa sổ agent hoặc Studio.\n'
+                                    '2. Bấm icon DeckAgent ở góc phải thanh Taskbar để mở Studio, xem IP và mã ghép đôi ở mục Kết nối thiết bị.\n'
                                     '3. Điện thoại và máy tính phải dùng chung Wi-Fi.',
                             style: t.ts(14, color: t.muted, height: 1.5),
                           ),

@@ -15,3 +15,13 @@ phone/ios/Flutter/ephemeral/
 .idea/
 .vs/
 *.iml
+
+# Build tạm, bộ cài và khóa ký (không đưa lên git)
+.build/
+dist/
+keys/
+phone/android/key.properties
+
+# Bộ cài Windows (WiX)
+Installer/bin/
+Installer/obj/

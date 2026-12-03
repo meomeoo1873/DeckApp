@@ -1,11 +1,14 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using DeckAgent;
 
-Console.OutputEncoding = Encoding.UTF8;
+// Bản cài đặt (Release) chạy không có cửa sổ: hiện icon ở khay, ghi ra %APPDATA%\DeckApp\agent.log (mở sau khi chắc chỉ có một DeckAgent).
+var headless = GetConsoleWindow() == IntPtr.Zero;
+if (!headless) Console.OutputEncoding = Encoding.UTF8;
 
 // Tự kiểm tra (chỉ chạy ở bản Debug; sai thì dừng ngay với thông báo).
 Lyrics.SelfTest();
@@ -17,8 +20,27 @@ ObsLink.SelfTest();
 // Chương trình khác đang giữ cổng thì dừng ngay, kẻo điện thoại nói chuyện nhầm với nó.
 if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == DeckServer.Port))
 {
+    if (headless)
+    {
+        // Bấm shortcut lần nữa khi DeckAgent đang chạy: mở Studio thay vì báo lỗi.
+        if (await IsDeckAgentAsync())
+        {
+            Tray.OpenStudio(AppConfig.LoadOrCreate());
+            return 0;
+        }
+        Tray.Error($"Cổng {DeckServer.Port} đang bị chương trình khác dùng. Tắt chương trình đó rồi mở lại DeckAgent.");
+        return 1;
+    }
     Console.WriteLine($"Cổng {DeckServer.Port} đang bị chương trình khác dùng. Tắt chương trình đó (hoặc DeckAgent đang chạy sẵn) rồi chạy lại.");
     return 1;
+}
+
+if (headless)
+{
+    Directory.CreateDirectory(AppConfig.Dir);
+    var log = new StreamWriter(Path.Combine(AppConfig.Dir, "agent.log"), append: false) { AutoFlush = true };
+    Console.SetOut(log);
+    Console.SetError(log);
 }
 
 var cfg = AppConfig.LoadOrCreate();
@@ -45,7 +67,7 @@ layout.Changed = async () => await hub.BroadcastAsync(await keys.IconsJsonAsync(
 var usb = new UsbBridge();
 
 // Tìm wwwroot cạnh file .exe, không theo thư mục hiện tại: chạy từ shortcut hay bản cài đặt vẫn mở được Studio.
-var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args.Where(a => a != "--background").ToArray(), ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.ConfigureKestrel(o => o.ListenAnyIP(DeckServer.Port));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
@@ -164,8 +186,30 @@ Background.Run("Discord", discord.RunAsync, stopping);
 Background.Run("Âm thanh", audio.RunAsync, stopping);
 Background.Run("OBS", obs.RunAsync, stopping);
 PrintBanner();
+if (headless)
+{
+    Tray.Start(cfg, app.Lifetime.StopApplication);
+    // Tự chạy lúc bật máy (--background) thì im lặng; người dùng tự mở từ menu Start thì mở luôn Studio.
+    if (!args.Contains("--background")) app.Lifetime.ApplicationStarted.Register(() => Tray.OpenStudio(cfg));
+}
 app.Run();
 return 0;
+
+[DllImport("kernel32.dll")]
+static extern IntPtr GetConsoleWindow();
+
+static async Task<bool> IsDeckAgentAsync()
+{
+    try
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        return (await http.GetStringAsync($"http://localhost:{DeckServer.Port}/")).StartsWith("DeckAgent", StringComparison.Ordinal);
+    }
+    catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+    {
+        return false;
+    }
+}
 
 static List<(string Ip, string Nic)> LocalIps()
 {

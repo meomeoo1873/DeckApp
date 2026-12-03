@@ -7,9 +7,25 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>DeckAgent</RootNamespace>
     <AssemblyName>DeckAgent</AssemblyName>
+    <Version>1.0.0</Version>
     <!-- Icon của DeckAgent.exe, tạo từ v3/A3-glass.svg -->
     <ApplicationIcon>deck.ico</ApplicationIcon>
+    <!-- Icon ở khay hệ thống (Tray.cs) -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Chỉ giữ thông báo hệ thống tiếng Anh: bỏ ~30 thư mục bản dịch của WinForms, bộ cài nhỏ hơn -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <!-- Bản Release (bộ cài) chạy ẩn, không có cửa sổ đen; Debug (dotnet run) vẫn in ra cửa sổ như cũ. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Không tự thêm "using" của WinForms vào mọi file: tên Timer, Application... sẽ trùng. Tray.cs tự khai báo. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />

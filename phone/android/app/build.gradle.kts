@@ -1,3 +1,11 @@
+import java.util.Properties
+
+// Khóa ký bản phát hành: android/key.properties (không đưa lên git) trỏ tới file .jks ở D:/DeckApp/keys.
+val keyProps = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -15,8 +23,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.phone"
+        // Tên gói khi cài lên điện thoại (namespace bên trên chỉ là tên gói trong code, giữ nguyên).
+        applicationId = "com.deckapp.phone"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +37,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = keyProps.getProperty("storeFile")?.let { file(it) }
+            storePassword = keyProps.getProperty("storePassword")?.trim() // dư dấu cách khi dán mật khẩu là sai khóa
+            keyAlias = keyProps.getProperty("keyAlias")
+            keyPassword = keyProps.getProperty("keyPassword")?.trim()
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Không có key.properties thì build bản phát hành báo lỗi, thay vì lặng lẽ ký bằng khóa thử.
+            check(keyProps.getProperty("storeFile") != null) { "Thiếu android/key.properties (khóa ký DeckApp), xem README.md" }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

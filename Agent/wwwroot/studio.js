@@ -745,10 +745,10 @@
       return note('Windows không cho chương trình bình thường đọc cảm biến nhiệt bên trong CPU. Cần cài driver <b>PawnIO</b> (driver chính thức mà thư viện đọc cảm biến dùng, chạy ở tầng nhân Windows). Chỉ cài một lần.') +
         note('1. Mở PowerShell bằng quyền Admin (bấm phải nút Start › Terminal (Admin)), dán lệnh này rồi Enter:') +
         copyRow('winget install namazso.PawnIO', 'Chép lệnh') +
-        note('2. Chạy lại DeckAgent bằng quyền Admin.') +
+        note('2. Thoát DeckAgent (bấm phải icon DeckAgent ở góc phải thanh Taskbar › Thoát), rồi bấm phải DeckAgent trong menu Start › Run as administrator.') +
         note('Không cài cũng được: mọi thứ khác vẫn chạy, chỉ ô nhiệt độ CPU hiện "--".');
     }
-    if (!c.admin) return note('Đã có driver PawnIO. Còn thiếu một bước: tắt DeckAgent rồi chạy lại bằng quyền Admin (ví dụ mở VS Code bằng "Run as administrator" rồi chạy dotnet run).');
+    if (!c.admin) return note('Đã có driver PawnIO. Còn thiếu một bước: thoát DeckAgent (bấm phải icon DeckAgent ở góc phải thanh Taskbar › Thoát), rồi bấm phải DeckAgent trong menu Start › Run as administrator.');
     return note('Đã có PawnIO và quyền Admin mà vẫn chưa đọc được: có thể thư viện chưa hỗ trợ cảm biến của CPU này.');
   }
 
@@ -825,7 +825,7 @@
       note('Điện thoại và máy tính dùng chung Wi‑Fi. Trong app DeckApp, nhập một IP bên dưới và mã ghép đôi. Sai 5 lần thì IP đó bị khóa 1 phút.') +
       `<span class="code">${esc(s.code.slice(0, 3) + ' ' + s.code.slice(3))}</span>` +
       '<ul class="ip-list">' + s.ips.map((x) => `<li><b>${esc(x.ip)}</b> <span class="muted">(${esc(x.nic)})</span></li>`).join('') + '</ul>' +
-      note(`Cổng ${s.port}. Lần đầu nhớ mở tường lửa cho cổng này (lệnh trong README.md).`) + '</div>' +
+      note(`Cổng ${s.port}. Bộ cài đã mở sẵn tường lửa cho cổng này (chạy bằng dotnet run thì xem lệnh trong README.md).`) + '</div>' +
       '<div class="panel"><h2>Đang kết nối</h2>' + stateLine(s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>') + '</div>' +
       '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
       '<div class="panel" id="cpu-temp"><h2>Nhiệt độ CPU</h2>' + cpuTempHtml(s.cpuTemp) + '</div>' +

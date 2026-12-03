@@ -1,0 +1,50 @@
+<!--
+  Bộ cài DeckAgent: chép vào C:\Program Files\DeckApp, tạo lối tắt ở menu Start và màn hình nền,
+  mở tường lửa cổng 48765 cho điện thoại, tự chạy (ẩn) khi đăng nhập Windows.
+  Gỡ cài đặt xóa hết những thứ trên; giữ lại %APPDATA%\DeckApp (layout, mã ghép đôi, liên kết Spotify/Discord).
+  Chữ trong bộ cài để tiếng Anh: bảng mã của file .msi không hiển thị đủ dấu tiếng Việt.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <!-- UpgradeCode cố định mãi mãi: bản mới cài đè lên bản cũ thay vì cài thành hai bản. -->
+  <Package Name="DeckApp" Manufacturer="DeckApp" Version="!(bind.FileVersion.AgentExe)"
+           UpgradeCode="3EAB1764-609B-4F26-9DD3-05A2B45EE0C0" Scope="perMachine">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of DeckApp is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="deck.ico" SourceFile="$(var.IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="deck.ico" />
+
+    <!-- DeckAgent chạy ẩn ở khay: tắt nó trước khi chép đè (cập nhật) hoặc gỡ cài đặt. -->
+    <util:CloseApplication Id="CloseAgent" Target="DeckAgent.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="DeckApp" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="DeckAgent">
+      <ComponentRef Id="AgentExe" />
+      <Files Directory="INSTALLFOLDER" Include="$(var.PublishDir)\**">
+        <Exclude Files="$(var.PublishDir)\DeckAgent.exe" />
+      </Files>
+    </Feature>
+
+    <Component Id="AgentExe" Directory="INSTALLFOLDER">
+      <File Id="AgentExe" Source="$(var.PublishDir)\DeckAgent.exe" KeyPath="yes">
+        <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="DeckAgent"
+                  Description="DeckApp: Stream Deck on your Android phone" WorkingDirectory="INSTALLFOLDER" Icon="deck.ico" />
+        <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="DeckAgent"
+                  Description="DeckApp: Stream Deck on your Android phone" WorkingDirectory="INSTALLFOLDER" Icon="deck.ico" />
+        <!-- Điện thoại nối qua Wi-Fi vào cổng 48765; chỉ mở cho chính DeckAgent.exe. -->
+        <fw:FirewallException Id="AgentFirewall" Name="DeckAgent" Port="48765" Protocol="tcp" Scope="any" />
+      </File>
+      <!-- Tự chạy khi đăng nhập, kèm tham số background: không tự mở Studio. -->
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="DeckAgent"
+                     Type="string" Value="&quot;[#AgentExe]&quot; --background" />
+    </Component>
+
+  </Package>
+</Wix>
