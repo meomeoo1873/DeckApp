@@ -114,6 +114,9 @@ class DeckTheme {
     return Color.lerp(mid, hot, (f - 0.5) * 2)!;
   }
 
+  /// Màu theo nhiệt độ: từ 55°C bắt đầu ngả cam, 85°C là đỏ hẳn (giống mockup).
+  Color heatTemp(double celsius) => heat(60 + (celsius - 55) * 35 / 30);
+
   Widget background({required Widget child}) {
     return Container(
       decoration: BoxDecoration(

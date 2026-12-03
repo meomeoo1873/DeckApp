@@ -22,6 +22,7 @@ class Connection extends ChangeNotifier {
   MediaInfo media = const MediaInfo();
   final List<double> cpuHistory = [];
   final List<double> netHistory = [];
+  final List<double> gpuHistory = [];
 
   /// Địa chỉ dùng khi cắm cáp: agent chạy `adb reverse` nên máy tính hiện ra ở localhost của điện thoại.
   static const String usbHost = '127.0.0.1';
@@ -227,6 +228,7 @@ class Connection extends ChangeNotifier {
         stats = Stats.fromJson(m);
         _push(cpuHistory, stats.cpu);
         _push(netHistory, stats.netDown);
+        if (stats.gpuLoad != null) _push(gpuHistory, stats.gpuLoad!);
         break;
 
       case 'media':

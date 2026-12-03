@@ -109,10 +109,16 @@ class Stats {
     this.disks = const [],
     this.netDown = 0,
     this.netUp = 0,
+    this.cpuTemp,
+    this.gpuLoad,
+    this.gpuTemp,
   });
 
   final double cpu, ramUsedGb, ramTotalGb, netDown, netUp;
   final List<DiskInfo> disks;
+
+  /// null = máy tính không đọc được cảm biến này (nhiệt độ CPU cần chạy agent bằng quyền Admin).
+  final double? cpuTemp, gpuLoad, gpuTemp;
 
   double get ramPct => ramTotalGb <= 0 ? 0 : ramUsedGb * 100 / ramTotalGb;
 
@@ -126,7 +132,12 @@ class Stats {
         }
       }
     }
+    final gpu = j['gpu'];
+    double? opt(dynamic v) => v is num ? v.toDouble() : null;
     return Stats(
+      cpuTemp: opt(j['cpuTemp']),
+      gpuLoad: gpu is Map ? opt(gpu['load']) : null,
+      gpuTemp: gpu is Map ? opt(gpu['temp']) : null,
       cpu: _d(j['cpu']),
       ramUsedGb: _d(j['ramUsedGb']),
       ramTotalGb: _d(j['ramTotalGb']),

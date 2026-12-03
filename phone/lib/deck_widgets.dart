@@ -24,7 +24,18 @@ Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
     case 'clock':
       return ClockWidget(t: t);
     case 'cpu':
-      return CpuWidget(t: t, load: c.stats.cpu, history: c.cpuHistory);
+      return CpuWidget(
+          t: t, load: c.stats.cpu, history: c.cpuHistory, temp: c.stats.cpuTemp);
+    case 'gpu':
+      return CpuWidget(
+        t: t,
+        label: 'GPU',
+        load: c.stats.gpuLoad,
+        history: c.gpuHistory,
+        temp: c.stats.gpuTemp,
+      );
+    case 'temps':
+      return TempsWidget(t: t, cpu: c.stats.cpuTemp, gpu: c.stats.gpuTemp);
     case 'ram':
       return RamWidget(t: t, stats: c.stats);
     case 'disks':
@@ -341,44 +352,133 @@ class _ClockWidgetState extends State<ClockWidget> {
 
 // ================================================================ Widget: CPU
 
+/// Ô tải CPU hoặc GPU: số % lớn, nhiệt độ ở góc trên, đồ thị bên dưới.
 class CpuWidget extends StatelessWidget {
   const CpuWidget({
     super.key,
     required this.t,
     required this.load,
     required this.history,
+    this.temp,
+    this.label = 'CPU',
   });
 
   final DeckTheme t;
-  final double load;
+  final double? load; // null: máy tính không đọc được (vd. không có GPU)
   final List<double> history;
+  final double? temp;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final color = t.heat(load);
+    final l = load ?? 0;
+    final color = load == null ? t.muted : t.heat(l);
+    final tempText = temp == null ? '' : ', ${temp!.round()} độ C';
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: 'CPU ${load.round()} phần trăm',
+      label: load == null
+          ? '$label: không đọc được'
+          : '$label ${l.round()} phần trăm$tempText',
       child: DeckCard(
         t: t,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SectionLabel('CPU', t: t),
+            Row(
+              children: [
+                Expanded(child: SectionLabel(label, t: t)),
+                if (temp != null)
+                  Text(
+                    '${temp!.round()}°C',
+                    style: t.ts(13,
+                        w: FontWeight.w700,
+                        color: t.heatTemp(temp!),
+                        tabular: true),
+                  ),
+              ],
+            ),
             const SizedBox(height: 4),
             Expanded(
               flex: 3,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: BigValue(
-                    t: t, value: load.round().toString(), unit: '%', color: color),
+                    t: t,
+                    value: load == null ? '--' : l.round().toString(),
+                    unit: '%',
+                    color: color),
               ),
             ),
             Expanded(
               flex: 2,
               child: Sparkline(data: history, color: color, maxY: 100),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ================================================================ Widget: Nhiệt độ
+
+/// Nhiệt độ CPU và GPU cạnh nhau, màu đổi dần sang cam/đỏ khi nóng.
+class TempsWidget extends StatelessWidget {
+  const TempsWidget({super.key, required this.t, this.cpu, this.gpu});
+
+  final DeckTheme t;
+  final double? cpu, gpu;
+
+  Widget _one(String name, double? v) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(name, style: t.ts(13, color: t.muted)),
+          // Ô thấp thì số tự thu nhỏ theo cả chiều cao.
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                v == null ? '--' : '${v.round()}°',
+                style: t.ts(40,
+                    w: FontWeight.w700,
+                    color: v == null ? t.muted : t.heatTemp(v),
+                    tabular: true),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String say(String n, double? v) => v == null ? '$n không đọc được' : '$n ${v.round()} độ C';
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: 'Nhiệt độ: ${say('CPU', cpu)}, ${say('GPU', gpu)}',
+      child: DeckCard(
+        t: t,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionLabel('Nhiệt độ', t: t),
+            Expanded(
+              child: Row(children: [_one('CPU', cpu), _one('GPU', gpu)]),
+            ),
+            if (cpu == null)
+              Text(
+                'CPU: chạy DeckAgent bằng quyền Admin',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.ts(11, color: t.muted),
+              ),
           ],
         ),
       ),

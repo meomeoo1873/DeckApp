@@ -25,8 +25,8 @@
     disks: { name: 'Ổ đĩa', type: 'widget', icon: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3', def: [4, 3], min: [2, 2], ready: true },
     net: { name: 'Mạng', type: 'widget', icon: 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3', def: [3, 3], min: [2, 1], ready: true },
     media: { name: 'Media đầy đủ', type: 'widget', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z', def: [4, 6], min: [3, 3], ready: true },
-    gpu: { name: 'GPU', type: 'widget', icon: 'M2 7h20v10H2zM8 12h.01M12 10v4M16 10v4M6 17v3M18 17v3', def: [5, 3], min: [2, 1], ready: false },
-    temps: { name: 'Nhiệt độ', type: 'widget', icon: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z', def: [4, 3], min: [2, 2], ready: false },
+    gpu: { name: 'GPU', type: 'widget', icon: 'M2 7h20v10H2zM8 12h.01M12 10v4M16 10v4M6 17v3M18 17v3', def: [5, 3], min: [2, 1], ready: true },
+    temps: { name: 'Nhiệt độ', type: 'widget', icon: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z', def: [4, 3], min: [2, 2], ready: true },
     nowplaying: { name: 'Thanh đang phát', type: 'widget', icon: 'M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', def: [8, 2], min: [4, 1], ready: false },
     playlist: { name: 'Danh sách bài', type: 'widget', icon: 'M3 6h12M3 12h12M3 18h8M17 18V9l4-1', def: [4, 6], min: [3, 3], ready: false },
     lyrics: { name: 'Lời bài hát', type: 'widget', icon: 'M4 6h16M4 10h10M4 14h16M4 18h8', def: [4, 6], min: [3, 2], ready: false }

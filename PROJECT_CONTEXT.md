@@ -293,6 +293,7 @@ Nếu không kết nối được, kiểm tra theo thứ tự: cùng Wi-Fi, fire
 | 10 | Kết nối qua cáp USB | ADB, 8.8. |
 
 ### 8.1 Nhiệt độ, GPU, công suất
+- **Đã làm 03/12/2026:** `Agent/HardwareSensors.cs` (LibreHardwareMonitorLib 0.9.6). Tin `stats` thêm `cpuTemp` và `gpu{load,temp}`, giá trị `null` khi không đọc được. Điện thoại: widget `gpu`, `temps`, và nhiệt độ ở góc ô `cpu`. Máy Duy (i5-11400H + RTX 3050 Laptop): GPU đọc được bằng quyền thường; **nhiệt độ CPU cần cài driver PawnIO (`winget install namazso.PawnIO`) và chạy agent bằng quyền Admin**. Chưa làm: công suất, xung nhịp, VRAM, ngưỡng cảnh báo.
 - Dùng **LibreHardwareMonitor** (thư viện C#, NuGet `LibreHardwareMonitorLib`). Đọc cảm biến sâu thường **cần chạy agent bằng quyền Admin**.
 - NVIDIA có thể dùng NVML; AMD/Intel và nhiệt độ thì LibreHardwareMonitor.
 - Thêm vào tin `stats`: `cpuTemp`, `gpu{load,temp,vramUsedGb,power}`, `cpu{clockGhz,power}`. Thêm widget `gpu`; sửa `cpu` hiển thị nhiệt độ như mockup (heat theo nhiệt độ, 55→85°C).

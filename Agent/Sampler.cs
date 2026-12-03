@@ -5,20 +5,22 @@ namespace DeckAgent;
 /// <summary>Mỗi giây đọc thông số máy và trạng thái nhạc rồi phát cho các điện thoại đang kết nối.</summary>
 public sealed class Sampler
 {
-    private readonly SystemStats _stats = new();
+    private readonly SystemStats _stats;
     private readonly MediaController _media;
     private readonly Hub _hub;
 
     public string StatsJson { get; private set; } = "";
     public string MediaJson { get; private set; } = "";
 
-    public Sampler(Hub hub, MediaController media)
+    public Sampler(Hub hub, MediaController media, HardwareSensors? sensors)
     {
         _hub = hub;
         _media = media;
+        _stats = new SystemStats { Sensors = sensors };
     }
 
     private static double R(double v) => Math.Round(v, 1);
+    private static double? R(double? v) => v is { } x ? Math.Round(x, 1) : null;
 
     private static string BuildStats(StatsSnap s)
     {
@@ -39,7 +41,9 @@ public sealed class Sampler
             ramTotalGb = R(s.RamTotalGb),
             disks,
             netDown = R(s.NetDown),
-            netUp = R(s.NetUp)
+            netUp = R(s.NetUp),
+            cpuTemp = R(s.CpuTemp), // null khi không đọc được (thường do thiếu quyền Admin)
+            gpu = s.GpuLoad == null && s.GpuTemp == null ? null : new { load = R(s.GpuLoad), temp = R(s.GpuTemp) }
         });
     }
 

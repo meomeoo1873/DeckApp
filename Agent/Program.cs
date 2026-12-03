@@ -19,7 +19,16 @@ var cfg = AppConfig.LoadOrCreate();
 var hub = new Hub();
 var layout = new LayoutStore();
 var media = new MediaController();
-var sampler = new Sampler(hub, media);
+HardwareSensors? sensors = null;
+try
+{
+    sensors = new HardwareSensors();
+}
+catch (Exception e)
+{
+    Console.WriteLine("Không mở được cảm biến nhiệt độ/GPU: " + e.Message);
+}
+var sampler = new Sampler(hub, media, sensors);
 var server = new DeckServer(cfg, hub, layout, sampler, media);
 var usb = new UsbBridge();
 
@@ -109,6 +118,7 @@ void PrintBanner()
     Console.WriteLine($"  Cổng        : {DeckServer.Port}");
     Console.WriteLine("  Địa chỉ IP của máy tính (nhập vào app điện thoại):");
     foreach (var (ip, nic) in LocalIps()) Console.WriteLine($"    {ip,-16} ({nic})");
+    sensors?.PrintSummary();
     Console.WriteLine($"  Layout      : {AppConfig.LayoutPath}");
     Console.WriteLine("  Studio (chỉnh layout, Ctrl + bấm để mở):");
     Console.WriteLine($"    http://localhost:{DeckServer.Port}/studio.html#k={cfg.StudioToken}");

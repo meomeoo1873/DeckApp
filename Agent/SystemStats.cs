@@ -11,11 +11,13 @@ public sealed record StatsSnap(
     double RamTotalGb,
     List<DiskSnap> Disks,
     double NetDown,
-    double NetUp);
+    double NetUp,
+    double? CpuTemp,
+    double? GpuLoad,
+    double? GpuTemp);
 
 /// <summary>
-/// Đọc thông số máy chỉ bằng API có sẵn của Windows (không cần thư viện ngoài).
-/// Chưa có nhiệt độ và GPU: phần đó cần LibreHardwareMonitor, sẽ thêm ở mốc sau.
+/// CPU, RAM, ổ đĩa, mạng đọc bằng API có sẵn của Windows; nhiệt độ và GPU qua HardwareSensors.
 /// </summary>
 public sealed class SystemStats
 {
@@ -180,12 +182,15 @@ public sealed class SystemStats
         return (down, up);
     }
 
+    public HardwareSensors? Sensors { get; init; }
+
     public StatsSnap Sample()
     {
         var cpu = ReadCpu();
         var (usedGb, totalGb) = ReadRam();
         var disks = ReadDisks();
         var (down, up) = ReadNet();
-        return new StatsSnap(cpu, usedGb, totalGb, disks, down, up);
+        var (cpuTemp, gpuLoad, gpuTemp) = Sensors?.Read() ?? (null, null, null);
+        return new StatsSnap(cpu, usedGb, totalGb, disks, down, up, cpuTemp, gpuLoad, gpuTemp);
     }
 }
