@@ -32,6 +32,27 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .side-btn[aria-pressed="true"] { background: var(--hover); color: var(--accent); }
 .side-btn.ghost { color: var(--muted); justify-content: flex-start; }
 .side-btn .meta { font-size: 11px; font-weight: 500; color: var(--muted); }
+/* Các bước macro và ô tích trang con */
+.macro-step { display: grid; grid-template-columns: 18px 1fr; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.macro-step > :not(span) { grid-column: 2; min-width: 0; }
+.macro-step .btn { justify-self: end; padding: 4px 10px; }
+.field textarea, .macro-step select, .macro-step input, .macro-step textarea { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); font-size: 14px; color: inherit; font-family: inherit; }
+.macro-step select, .macro-step input { height: 36px; padding: 0 10px; }
+.field textarea, .macro-step textarea { resize: vertical; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; cursor: pointer; }
+.check input { margin-top: 2px; }
+/* Hàng trang: nút chọn trang + tay nắm kéo đổi thứ tự */
+.page-row { position: relative; display: flex; align-items: center; gap: 2px; }
+.page-row .side-btn { flex: 1; min-width: 0; }
+.grip { width: 28px; height: 40px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); cursor: grab; touch-action: none; opacity: 0.45; }
+.grip svg { width: 18px; height: 18px; stroke-width: 3; }
+.page-row:hover .grip, .grip:focus-visible { opacity: 1; }
+.grip:hover { background: var(--raised); color: var(--text); }
+.page-row.dragging { opacity: 0.5; }
+.page-row.dragging .grip { cursor: grabbing; }
+.page-row.drop-before::before, .page-row.drop-after::after { content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; background: var(--accent); }
+.page-row.drop-before::before { top: -2px; }
+.page-row.drop-after::after { bottom: -2px; }
 .device { display: flex; align-items: center; gap: 10px; padding: 6px 10px; min-height: 48px; }
 .device svg { width: 22px; height: 22px; color: var(--muted); }
 .device b { display: block; font-size: 13px; }

@@ -23,6 +23,11 @@ class Connection extends ChangeNotifier {
   LyricsInfo lyrics = const LyricsInfo();
   QueueInfo queue = const QueueInfo();
   DiscordInfo discord = const DiscordInfo();
+  bool pcMuted = false; // loa máy tính đang tắt tiếng
+  List<(String id, String name, bool def)> outputs = const []; // loa/tai nghe của máy tính
+  Map<String, Uint8List> keyIcons = const {}; // "trang/ô" -> icon app của phím mở app
+  ObsInfo obs = const ObsInfo();
+  DateTime obsAt = DateTime.now(); // lúc nhận tin obs, để đồng hồ ghi hình chạy tiếp giữa hai tin
   DateTime mediaAt = DateTime.now(); // lúc nhận tin media, để tính vị trí giữa hai lần cập nhật
 
   /// Vị trí bài hát lúc này: máy tính chỉ gửi mỗi giây, nên cộng thêm thời gian đã trôi khi đang phát.
@@ -264,6 +269,28 @@ class Connection extends ChangeNotifier {
 
       case 'queue':
         queue = QueueInfo.fromJson(m);
+        break;
+
+      case 'audio':
+        pcMuted = m['muted'] == true;
+        outputs = [
+          for (final o in (m['outputs'] is List ? m['outputs'] as List : const []))
+            if (o is Map) ('${o['id'] ?? ''}', '${o['name'] ?? ''}', o['def'] == true),
+        ];
+        break;
+
+      case 'obs':
+        obs = ObsInfo.fromJson(m);
+        obsAt = DateTime.now();
+        break;
+
+      case 'keyicons':
+        final icons = m['icons'];
+        keyIcons = {
+          if (icons is Map)
+            for (final e in icons.entries)
+              if (e.value is String) '${e.key}': base64Decode(e.value as String),
+        };
         break;
 
       case 'art':

@@ -12,6 +12,8 @@ Console.OutputEncoding = Encoding.UTF8;
 Lyrics.SelfTest();
 SpotifyLink.SelfTest();
 DiscordLink.SelfTest();
+KeyActions.SelfTest();
+ObsLink.SelfTest();
 
 // Chương trình khác đang giữ cổng thì dừng ngay, kẻo điện thoại nói chuyện nhầm với nó.
 if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == DeckServer.Port))
@@ -36,7 +38,11 @@ catch (Exception e)
 var spotify = new SpotifyLink(cfg);
 var sampler = new Sampler(hub, media, sensors, spotify);
 var discord = new DiscordLink(cfg, hub);
-var server = new DeckServer(cfg, hub, layout, sampler, media, spotify, discord);
+var audio = new AudioLink(hub);
+var obs = new ObsLink(hub);
+var keys = new KeyActions(layout, discord, audio, media, obs);
+var server = new DeckServer(cfg, hub, layout, sampler, media, spotify, discord, audio, keys, obs);
+layout.Changed = async () => await hub.BroadcastAsync(await keys.IconsJsonAsync());
 var usb = new UsbBridge();
 
 var builder = WebApplication.CreateBuilder(args);
@@ -99,7 +105,8 @@ api.MapGet("/status", () => new
     usb = new { adb = usb.AdbPath, devices = usb.Devices },
     cpuTemp = new { ok = sensors?.CpuTempOk == true, pawnio = HardwareSensors.PawnIoInstalled, admin = HardwareSensors.IsAdmin },
     spotify = new { linked = spotify.Linked, clientId = cfg.SpotifyClientId, error = spotify.Error, redirectUri = SpotifyLink.RedirectUri },
-    discord = new { status = discord.Status, error = discord.Error, clientId = cfg.DiscordClientId, redirectUri = DiscordLink.RedirectUri }
+    discord = new { status = discord.Status, error = discord.Error, clientId = cfg.DiscordClientId, redirectUri = DiscordLink.RedirectUri },
+    obs = new { status = obs.Status, scenes = obs.Scenes, audio = obs.AudioNames, sources = obs.SourceNames }
 });
 
 // Liên kết Spotify: Studio gửi Client ID, nhận link đăng nhập rồi mở ở tab mới.
@@ -135,6 +142,9 @@ api.MapPost("/discord/unlink", () =>
     return Results.Ok(new { ok = true });
 });
 
+// Danh sách app trong menu Start để Studio chọn cho phím mở app.
+api.MapGet("/apps", () => KeyActions.StartMenuApps().Select(a => new { name = a.Name, path = a.Path }));
+
 // Spotify chuyển trình duyệt về đây sau khi đăng nhập (không có khóa Studio; được bảo vệ bằng "state").
 app.MapGet("/spotify/callback", async (string? code, string? state, string? error) =>
 {
@@ -150,6 +160,8 @@ _ = sampler.RunAsync(app.Lifetime.ApplicationStopping);
 _ = usb.RunAsync(app.Lifetime.ApplicationStopping);
 _ = spotify.RunAsync(hub, app.Lifetime.ApplicationStopping);
 _ = discord.RunAsync(app.Lifetime.ApplicationStopping);
+_ = audio.RunAsync(app.Lifetime.ApplicationStopping);
+_ = obs.RunAsync(app.Lifetime.ApplicationStopping);
 
 PrintBanner();
 app.Run();

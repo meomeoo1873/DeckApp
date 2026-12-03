@@ -13,9 +13,13 @@ class WidgetSpec {
     required this.y,
     required this.w,
     required this.h,
+    this.label = '',
+    this.target = '',
   });
 
   final String kind;
+  final String label; // tên riêng cho phím (rỗng: tên mặc định)
+  final String target; // phím "thư mục phím": tên trang con cần mở
   final int x, y, w, h;
 
   factory WidgetSpec.fromJson(Map<String, dynamic> j) => WidgetSpec(
@@ -24,6 +28,8 @@ class WidgetSpec {
         y: clampI(_i(j['y'], 0), 0, 48),
         w: clampI(_i(j['w'], 1), 1, 48),
         h: clampI(_i(j['h'], 1), 1, 48),
+        label: _s(j['label']),
+        target: _s(j['target']),
       );
 }
 
@@ -33,20 +39,22 @@ class PageSpec {
     required this.cols,
     required this.rows,
     required this.widgets,
+    this.index = 0,
+    this.hidden = false,
   });
 
   final String name;
   final int cols, rows;
-  final List<WidgetSpec> widgets;
+  final int index; // số thứ tự trong layout.json: phím gửi "trang/ô" theo số này
+  final bool hidden; // trang con: không vuốt tới, chỉ mở bằng phím "thư mục phím"
+  final List<(int, WidgetSpec)> widgets; // (số thứ tự trong layout.json, widget)
 
-  factory PageSpec.fromJson(Map<String, dynamic> j) {
-    final list = <WidgetSpec>[];
+  factory PageSpec.fromJson(Map<String, dynamic> j, [int index = 0]) {
+    final list = <(int, WidgetSpec)>[];
     final raw = j['widgets'];
     if (raw is List) {
-      for (final e in raw) {
-        if (e is Map<String, dynamic>) {
-          list.add(WidgetSpec.fromJson(e));
-        }
+      for (var i = 0; i < raw.length; i++) {
+        if (raw[i] case Map<String, dynamic> e) list.add((i, WidgetSpec.fromJson(e)));
       }
     }
     final name = _s(j['name']);
@@ -55,6 +63,8 @@ class PageSpec {
       cols: clampI(_i(j['cols'], 12), 1, 48),
       rows: clampI(_i(j['rows'], 6), 1, 48),
       widgets: list,
+      index: index,
+      hidden: j['hidden'] == true,
     );
   }
 }
@@ -68,10 +78,8 @@ class LayoutSpec {
     final list = <PageSpec>[];
     final raw = j['pages'];
     if (raw is List) {
-      for (final e in raw) {
-        if (e is Map<String, dynamic>) {
-          list.add(PageSpec.fromJson(e));
-        }
+      for (var i = 0; i < raw.length; i++) {
+        if (raw[i] case Map<String, dynamic> e) list.add(PageSpec.fromJson(e, i));
       }
     }
     return LayoutSpec(list);
@@ -323,6 +331,52 @@ class DiscordInfo {
         for (final n in maps(j['notes'])) DcNote(_s(n['guildId']), _s(n['channel']), _s(n['author']), _s(n['text']), _i(n['ts'], 0),
             _s(n['icon'])),
       ],
+    );
+  }
+}
+// ---------------------------------------------------------------- OBS
+
+class ObsInfo {
+  const ObsInfo({
+    this.status = 'off',
+    this.scene = '',
+    this.rec = false,
+    this.recPaused = false,
+    this.recMs = 0,
+    this.live = false,
+    this.liveMs = 0,
+    this.vcam = false,
+    this.replay,
+    this.muted = const {},
+    this.sources = const {},
+  });
+
+  final String status; // off | disabled | auth | ready
+  final String scene; // cảnh đang phát
+  final bool rec, recPaused, live, vcam;
+  final int recMs, liveMs; // đã ghi / đã phát bao lâu, lúc agent gửi tin
+  final bool? replay; // null: chưa bật Replay Buffer trong cài đặt OBS
+  final Map<String, bool> muted; // nguồn âm thanh -> đang tắt tiếng
+  final Map<String, bool> sources; // nguồn trong cảnh đang phát -> đang hiện
+
+  factory ObsInfo.fromJson(Map<String, dynamic> j) {
+    Map<String, bool> pairs(dynamic v, String key) => {
+          if (v is List)
+            for (final e in v)
+              if (e is Map) _s(e['name']): e[key] == true,
+        };
+    return ObsInfo(
+      status: _s(j['status']),
+      scene: _s(j['scene']),
+      rec: j['rec'] == true,
+      recPaused: j['recPaused'] == true,
+      recMs: _i(j['recMs'], 0),
+      live: j['live'] == true,
+      liveMs: _i(j['liveMs'], 0),
+      vcam: j['vcam'] == true,
+      replay: j['replay'] is bool ? j['replay'] as bool : null,
+      muted: pairs(j['audio'], 'muted'),
+      sources: pairs(j['sources'], 'on'),
     );
   }
 }

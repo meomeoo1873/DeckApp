@@ -183,7 +183,7 @@ class _DeckScreenState extends State<DeckScreen> {
   Widget build(BuildContext context) {
     final t = widget.t;
     final conn = widget.conn;
-    final pages = conn.layout?.pages ?? const <PageSpec>[];
+    final pages = [...?conn.layout?.pages.where((p) => !p.hidden)]; // trang con chỉ mở từ phím
     final cur = pages.isEmpty ? 0 : clampI(_page, 0, pages.length - 1);
 
     return Scaffold(

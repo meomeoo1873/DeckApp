@@ -112,6 +112,9 @@ public sealed class LayoutStore
         return msg.ToJsonString();
     }
 
+    /// <summary>Gọi sau mỗi lần layout đổi và đã gửi đi (ví dụ: gửi lại icon các phím mở app).</summary>
+    public Func<Task>? Changed { get; set; }
+
     public void Watch(Hub hub)
     {
         _watcher = new FileSystemWatcher(AppConfig.Dir, "layout.json")
@@ -132,6 +135,7 @@ public sealed class LayoutStore
                 {
                     await Task.Delay(400, cts.Token); // chờ trình soạn thảo ghi xong
                     await hub.BroadcastAsync(Message());
+                    if (Changed != null) await Changed();
                     Console.WriteLine("Layout đã cập nhật, đã gửi sang điện thoại.");
                 }
                 catch (OperationCanceledException)

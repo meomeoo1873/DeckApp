@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import 'connection.dart';
 import 'discord_widgets.dart';
+import 'key_widgets.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'util.dart';
@@ -22,7 +23,11 @@ const _weekdays = [
 ];
 
 /// Chọn widget theo "kind" trong layout.json. Thêm widget mới = thêm một case ở đây.
-Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
+Widget buildDeckWidget(String kind, Connection c, DeckTheme t,
+    {String label = '', String where = '', String target = ''}) {
+  if (kind.startsWith('key.') || kind.startsWith('obs.')) {
+    return KeyWidget(t: t, conn: c, kind: kind, label: label, where: where, target: target);
+  }
   switch (kind) {
     case 'clock':
       return ClockWidget(t: t);
@@ -62,6 +67,8 @@ Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
     case 'media':
       return MediaWidget(
           t: t, media: c.media, art: c.currentArt, onAction: c.sendAction);
+    case 'nowplaying':
+      return NowPlayingWidget(t: t, conn: c);
     case 'discord.voice':
       return DiscordVoiceWidget(t: t, conn: c);
     case 'discord.servers':
@@ -106,13 +113,13 @@ class PageGrid extends StatelessWidget {
         final ch = math.max(0.0, (c.maxHeight - gap * (page.rows - 1)) / page.rows);
         return Stack(
           children: [
-            for (final w in page.widgets)
+            for (final (i, w) in page.widgets)
               Positioned(
                 left: w.x * (cw + gap),
                 top: w.y * (ch + gap),
                 width: w.w * cw + (w.w - 1) * gap,
                 height: w.h * ch + (w.h - 1) * gap,
-                child: buildDeckWidget(w.kind, conn, t),
+                child: buildDeckWidget(w.kind, conn, t, label: w.label, where: '${page.index}/$i', target: w.target),
               ),
           ],
         );

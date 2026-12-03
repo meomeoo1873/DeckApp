@@ -24,11 +24,15 @@ public sealed class DeckServer
     private readonly MediaController _media;
     private readonly SpotifyLink _spotify;
     private readonly DiscordLink _discord;
+    private readonly AudioLink _audio;
+    private readonly KeyActions _keys;
+    private readonly ObsLink _obs;
 
     // Chống dò mã: sai 5 lần thì khóa IP đó 1 phút.
     private readonly ConcurrentDictionary<string, (int Count, DateTime LockedUntil, DateTime Last)> _fails = new();
 
-    public DeckServer(AppConfig cfg, Hub hub, LayoutStore layout, Sampler sampler, MediaController media, SpotifyLink spotify, DiscordLink discord)
+    public DeckServer(AppConfig cfg, Hub hub, LayoutStore layout, Sampler sampler, MediaController media, SpotifyLink spotify, DiscordLink discord,
+        AudioLink audio, KeyActions keys, ObsLink obs)
     {
         _cfg = cfg;
         _hub = hub;
@@ -37,6 +41,9 @@ public sealed class DeckServer
         _media = media;
         _spotify = spotify;
         _discord = discord;
+        _audio = audio;
+        _keys = keys;
+        _obs = obs;
     }
 
     private bool IsLocked(string ip) =>
@@ -147,6 +154,9 @@ public sealed class DeckServer
             if (_sampler.QueueJson != "") await client.SendAsync(_sampler.QueueJson);
             if (_sampler.MediaJson != "") await client.SendAsync(_sampler.MediaJson);
             if (_discord.Json != "") await client.SendAsync(_discord.Json);
+            if (_audio.Json != "") await client.SendAsync(_audio.Json);
+            if (_obs.Json != "") await client.SendAsync(_obs.Json);
+            await client.SendAsync(await _keys.IconsJsonAsync());
 
             client.Authed = true;
             _hub.Add(client);
@@ -191,6 +201,18 @@ public sealed class DeckServer
                 {
                     if (await _spotify.SkipToAsync(title)) await _hub.BroadcastAsync(_spotify.QueueJson);
                     await _sampler.PushMediaAsync();
+                }
+                else if (id == "key.press" && root.TryGetProperty("value", out var kEl) && kEl.GetString() is { } where)
+                {
+                    await _keys.PressAsync(where);
+                }
+                else if (id == "audio.output" && root.TryGetProperty("value", out var oEl) && oEl.GetString() is { } dev)
+                {
+                    await _audio.SetOutputAsync(dev);
+                }
+                else if (id == "audio.mute")
+                {
+                    await _audio.ToggleMuteAsync();
                 }
                 else if (id.StartsWith("discord.", StringComparison.Ordinal))
                 {

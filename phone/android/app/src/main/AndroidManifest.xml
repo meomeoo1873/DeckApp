@@ -6,6 +6,11 @@
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Galaxy A30 (GPU Mali-G71): Impeller/Vulkan làm chữ/icon vỡ vụn sau một lúc chạy
+             ("Could not create valid atlas"). Dùng bộ vẽ Skia. Flutter đọc cờ này ở cấp application. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
