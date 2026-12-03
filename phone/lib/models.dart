@@ -157,11 +157,21 @@ class MediaInfo {
     this.playing = false,
     this.pos = 0,
     this.dur = 0,
+    this.shuffle,
+    this.repeat,
+    this.artKey = '',
+    this.volume,
+    this.muted = false,
   });
 
-  final bool available, playing;
-  final String title, artist, app;
+  final bool available, playing, muted;
+  final String title, artist, app, artKey;
   final double pos, dur;
+
+  /// null = app nhạc không cho đổi, nên ẩn nút (không để nút chết).
+  final bool? shuffle;
+  final String? repeat; // "none" | "track" | "list"
+  final int? volume; // 0..100, null = máy không có loa
 
   factory MediaInfo.fromJson(Map<String, dynamic> j) => MediaInfo(
         available: j['available'] == true,
@@ -171,5 +181,10 @@ class MediaInfo {
         playing: j['playing'] == true,
         pos: _d(j['pos']),
         dur: _d(j['dur']),
+        shuffle: j['shuffle'] is bool ? j['shuffle'] as bool : null,
+        repeat: j['repeat'] is String ? j['repeat'] as String : null,
+        artKey: _s(j['artKey']),
+        volume: j['volume'] is num ? (j['volume'] as num).toInt() : null,
+        muted: j['muted'] == true,
       );
 }

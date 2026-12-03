@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -48,7 +49,8 @@ Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
         history: c.netHistory,
       );
     case 'media':
-      return MediaWidget(t: t, media: c.media, onAction: c.sendAction);
+      return MediaWidget(
+          t: t, media: c.media, art: c.currentArt, onAction: c.sendAction);
     default:
       return DeckCard(
         t: t,
@@ -421,6 +423,67 @@ class CpuWidget extends StatelessWidget {
   }
 }
 
+// ================================================================ Thanh kéo
+
+/// Thanh kéo mảnh (tua bài, âm lượng). Trong lúc kéo giữ vị trí ngón tay,
+/// không nhảy theo số liệu máy tính gửi về mỗi giây; thả tay mới gửi lệnh.
+class DragBar extends StatefulWidget {
+  const DragBar({
+    super.key,
+    required this.t,
+    required this.value,
+    required this.max,
+    required this.color,
+    required this.label,
+    this.onCommit,
+  });
+
+  final DeckTheme t;
+  final double value, max;
+  final Color color;
+  final String label;
+  final void Function(double value)? onCommit; // null: chỉ hiển thị, không kéo được
+
+  @override
+  State<DragBar> createState() => _DragBarState();
+}
+
+class _DragBarState extends State<DragBar> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final max = widget.max > 0 ? widget.max : 1.0;
+    final v = (_drag ?? widget.value).clamp(0.0, max);
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: 5,
+        activeTrackColor: widget.color,
+        inactiveTrackColor: t.track,
+        thumbColor: widget.color,
+        overlayColor: widget.color.withValues(alpha: 0.15),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+        disabledActiveTrackColor: widget.color,
+        disabledInactiveTrackColor: t.track,
+        disabledThumbColor: Colors.transparent,
+      ),
+      child: Slider(
+        value: v,
+        max: max,
+        semanticFormatterCallback: (x) => '${widget.label} ${(x / max * 100).round()}%',
+        onChanged: widget.onCommit == null ? null : (x) => setState(() => _drag = x),
+        onChangeEnd: widget.onCommit == null
+            ? null
+            : (x) {
+                widget.onCommit!(x);
+                setState(() => _drag = null);
+              },
+      ),
+    );
+  }
+}
+
 // ================================================================ Widget: Nhiệt độ
 
 /// Nhiệt độ CPU và GPU cạnh nhau, màu đổi dần sang cam/đỏ khi nóng.
@@ -665,21 +728,31 @@ class MediaWidget extends StatelessWidget {
     required this.t,
     required this.media,
     required this.onAction,
+    this.art,
   });
 
   final DeckTheme t;
   final MediaInfo media;
-  final void Function(String id) onAction;
+  final Uint8List? art;
+  final void Function(String id, [num? value]) onAction;
 
   Widget _art(double? size) {
-    // Chỗ giữ cho ảnh bìa (sẽ lấy từ SMTC sau): phẳng, trung tính, không tranh màu với số liệu.
+    final radius = BorderRadius.circular(t.radius - 4);
+    if (art != null) {
+      return ClipRRect(
+        borderRadius: radius,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Image.memory(art!, fit: BoxFit.cover, gaplessPlayback: true),
+        ),
+      );
+    }
+    // Chưa có ảnh bìa: ô phẳng trung tính, không tranh màu với số liệu.
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(t.radius - 4),
-        color: t.track,
-      ),
+      decoration: BoxDecoration(borderRadius: radius, color: t.track),
       child: LayoutBuilder(
         builder: (context, c) => Icon(
           Icons.music_note_rounded,
@@ -692,9 +765,19 @@ class MediaWidget extends StatelessWidget {
 
   Widget _controls() {
     final enabled = media.available;
+    final repeat = media.repeat;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (media.shuffle != null)
+          IconButton(
+            tooltip: media.shuffle! ? 'Tắt phát ngẫu nhiên' : 'Phát ngẫu nhiên',
+            isSelected: media.shuffle,
+            onPressed: enabled ? () => onAction('media.shuffle') : null,
+            iconSize: 24,
+            color: media.shuffle! ? t.accent : t.muted,
+            icon: const Icon(Icons.shuffle_rounded),
+          ),
         IconButton(
           tooltip: 'Bài trước',
           onPressed: enabled ? () => onAction('media.prev') : null,
@@ -724,12 +807,61 @@ class MediaWidget extends StatelessWidget {
           color: t.text,
           icon: const Icon(Icons.skip_next_rounded),
         ),
+        if (repeat != null)
+          IconButton(
+            tooltip: switch (repeat) {
+              'list' => 'Đang lặp danh sách, bấm để lặp một bài',
+              'track' => 'Đang lặp một bài, bấm để tắt lặp',
+              _ => 'Lặp danh sách',
+            },
+            isSelected: repeat != 'none',
+            onPressed: enabled ? () => onAction('media.repeat') : null,
+            iconSize: 24,
+            color: repeat == 'none' ? t.muted : t.accent,
+            icon: Icon(repeat == 'track'
+                ? Icons.repeat_one_rounded
+                : Icons.repeat_rounded),
+          ),
+      ],
+    );
+  }
+
+  /// Âm lượng của máy tính: nút tắt tiếng và thanh kéo.
+  Widget _volume() {
+    final v = media.volume!;
+    return Row(
+      children: [
+        IconButton(
+          tooltip: media.muted ? 'Bật tiếng máy tính' : 'Tắt tiếng máy tính',
+          onPressed: () => onAction('media.mute'),
+          color: media.muted ? t.hot : t.muted,
+          icon: Icon(media.muted
+              ? Icons.volume_off_rounded
+              : v < 40
+                  ? Icons.volume_down_rounded
+                  : Icons.volume_up_rounded),
+        ),
+        Expanded(
+          child: DragBar(
+            t: t,
+            value: media.muted ? 0 : v.toDouble(),
+            max: 100,
+            color: t.accent2,
+            label: 'Âm lượng máy tính',
+            onCommit: (x) => onAction('media.volume', x.round()),
+          ),
+        ),
+        SizedBox(
+          width: 32,
+          child: Text('$v',
+              textAlign: TextAlign.right,
+              style: t.ts(12, color: t.muted, tabular: true)),
+        ),
       ],
     );
   }
 
   Widget _progress() {
-    final frac = media.dur > 0 ? media.pos / media.dur * 100 : 0.0;
     return Row(
       children: [
         SizedBox(
@@ -739,7 +871,19 @@ class MediaWidget extends StatelessWidget {
             style: t.ts(12, color: t.muted, tabular: true),
           ),
         ),
-        Expanded(child: BarMeter(t: t, value: frac, color: t.accent, height: 6)),
+        Expanded(
+          // Livestream không có độ dài thì không tua được.
+          child: DragBar(
+            t: t,
+            value: media.pos,
+            max: media.dur,
+            color: t.accent,
+            label: 'Tiến độ bài hát',
+            onCommit: media.available && media.dur > 0
+                ? (x) => onAction('media.seek', x.round())
+                : null,
+          ),
+        ),
         SizedBox(
           width: 40,
           child: Text(
@@ -806,10 +950,10 @@ class MediaWidget extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _titleBlock(titleSize: 26),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       _progress(),
-                      const SizedBox(height: 8),
                       Center(child: _controls()),
+                      if (media.volume != null) _volume(),
                     ],
                   ),
                 ),
@@ -828,8 +972,10 @@ class MediaWidget extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: _titleBlock(titleSize: 18),
               ),
-              const SizedBox(height: 6),
-              _controls(),
+              const SizedBox(height: 4),
+              _progress(),
+              FittedBox(child: _controls()),
+              if (media.volume != null) _volume(),
             ],
           );
         },

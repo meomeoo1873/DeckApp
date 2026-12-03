@@ -138,6 +138,7 @@ public sealed class DeckServer
             await client.SendAsync(JsonSerializer.Serialize(new { type = "welcome", name = Environment.MachineName }));
             await client.SendAsync(_layout.Message());
             if (_sampler.StatsJson != "") await client.SendAsync(_sampler.StatsJson);
+            if (_sampler.ArtJson != "") await client.SendAsync(_sampler.ArtJson);
             if (_sampler.MediaJson != "") await client.SendAsync(_sampler.MediaJson);
 
             client.Authed = true;
@@ -181,7 +182,10 @@ public sealed class DeckServer
                 var id = idEl.GetString() ?? "";
                 if (id.StartsWith("media.", StringComparison.Ordinal))
                 {
-                    await _media.ActAsync(id);
+                    double? value = root.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number
+                        ? v.GetDouble()
+                        : null;
+                    await _media.ActAsync(id, value);
                     await Task.Delay(150); // cho trình phát kịp đổi trạng thái
                     await _sampler.PushMediaAsync();
                 }

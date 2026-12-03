@@ -49,6 +49,7 @@ public sealed class Sampler
 
     private static string BuildMedia(MediaSnap m)
     {
+        var vol = SystemVolume.Get();
         return JsonSerializer.Serialize(new
         {
             type = "media",
@@ -58,16 +59,35 @@ public sealed class Sampler
             app = m.App,
             playing = m.Playing,
             pos = R(m.Pos),
-            dur = R(m.Dur)
+            dur = R(m.Dur),
+            shuffle = m.Shuffle,
+            repeat = m.Repeat,
+            artKey = m.ArtKey,
+            volume = vol?.Volume,
+            muted = vol?.Muted
         });
     }
 
-    /// <summary>Đọc lại trạng thái nhạc ngay và phát đi (gọi sau khi điện thoại bấm nút).</summary>
-    public async Task PushMediaAsync()
+    /// <summary>Ảnh bìa gửi riêng, chỉ khi đổi bài (không gửi mỗi giây vì nặng hơn nhiều).</summary>
+    public string ArtJson { get; private set; } = "";
+    private string _artKey = "";
+
+    private async Task PushMediaCoreAsync()
     {
-        MediaJson = BuildMedia(await _media.GetAsync());
+        var snap = await _media.GetAsync();
+        MediaJson = BuildMedia(snap);
+        if (snap.ArtKey != _artKey)
+        {
+            _artKey = snap.ArtKey;
+            ArtJson = snap.ArtKey.Length == 0 ? "" :
+                JsonSerializer.Serialize(new { type = "art", key = snap.ArtKey, data = _media.ArtBase64 });
+            if (ArtJson.Length > 0) await _hub.BroadcastAsync(ArtJson);
+        }
         await _hub.BroadcastAsync(MediaJson);
     }
+
+    /// <summary>Đọc lại trạng thái nhạc ngay và phát đi (gọi sau khi điện thoại bấm nút).</summary>
+    public Task PushMediaAsync() => PushMediaCoreAsync();
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -94,9 +114,8 @@ public sealed class Sampler
             try
             {
                 StatsJson = BuildStats(_stats.Sample());
-                MediaJson = BuildMedia(await _media.GetAsync());
                 await _hub.BroadcastAsync(StatsJson);
-                await _hub.BroadcastAsync(MediaJson);
+                await PushMediaCoreAsync();
             }
             catch (Exception ex)
             {

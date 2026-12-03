@@ -20,6 +20,12 @@ class Connection extends ChangeNotifier {
   LayoutSpec? layout;
   Stats stats = const Stats();
   MediaInfo media = const MediaInfo();
+  Uint8List? art; // ảnh bìa bài đang phát
+  String artKey = '';
+
+  /// Ảnh bìa khớp bài đang phát (bài mới chưa có ảnh thì trả null, không hiện ảnh bài cũ).
+  Uint8List? get currentArt =>
+      media.artKey.isNotEmpty && media.artKey == artKey ? art : null;
   final List<double> cpuHistory = [];
   final List<double> netHistory = [];
   final List<double> gpuHistory = [];
@@ -234,6 +240,16 @@ class Connection extends ChangeNotifier {
       case 'media':
         media = MediaInfo.fromJson(m);
         break;
+
+      case 'art':
+        // Ảnh bìa chỉ được gửi khi đổi bài; giải mã một lần rồi giữ lại.
+        try {
+          art = base64Decode(m['data'] as String);
+          artKey = m['key'] as String;
+        } catch (_) {
+          art = null;
+        }
+        break;
     }
     notifyListeners();
   }
@@ -247,9 +263,10 @@ class Connection extends ChangeNotifier {
 
   // ------------------------------------------------------------ Gửi lệnh
 
-  void sendAction(String id) {
+  /// value: số giây khi tua (media.seek), 0..100 khi đặt âm lượng (media.volume).
+  void sendAction(String id, [num? value]) {
     if (status != ConnStatus.connected) return;
-    _ch?.sink.add(jsonEncode({'type': 'action', 'id': id}));
+    _ch?.sink.add(jsonEncode({'type': 'action', 'id': id, 'value': ?value}));
   }
 
   @override
