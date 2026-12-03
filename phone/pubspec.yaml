@@ -1,5 +1,5 @@
 name: phone
-description: "A new Flutter project."
+description: "DeckApp: màn hình phụ kiểu Stream Deck cho máy tính Windows."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -31,9 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   web_socket_channel: ^3.0.3
   shared_preferences: ^2.5.6
   google_fonts: ^9.0.0
@@ -59,6 +56,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Font đóng gói sẵn (google_fonts đọc ở đây), app không cần mạng để hiện đúng font.
+  assets:
+    - assets/google_fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

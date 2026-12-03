@@ -5,10 +5,13 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const pad = (n) => String(n).padStart(2, '0');
+  const hhmm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const viDate = (d) => d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
   const GRID_W = 672, GRID_H = 246;
 
   // ---------- danh mục widget và phím ----------
   const K = (name, icon) => ({ name, icon, type: 'key', def: [2, 3], min: [1, 1], ready: true });
+  const W = (name, icon, def, min) => ({ name, icon, type: 'widget', def, min, ready: true });
   const CATALOG = {
     'key.mic': K('Mic (Discord)', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'),
     'key.deafen': K('Tai nghe (Discord)', 'M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v6H4a1 1 0 0 1-1-1zM21 14h-3v6h2a1 1 0 0 0 1-1z'),
@@ -31,20 +34,21 @@
     'obs.source': K('OBS: Ẩn / hiện nguồn', 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),
     'obs.shot': K('OBS: Chụp khung hình', 'M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),
     'obs.replay': K('OBS: Lưu replay', 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 8v4l3 2'),
-    'obs.vcam': K('OBS: Camera ảo', 'M3 7h12v10H3zM15 10l6-3v10l-6-3z'),    clock: { name: 'Đồng hồ', type: 'widget', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', def: [3, 2], min: [2, 1], ready: true },
-    cpu: { name: 'CPU', type: 'widget', icon: 'M9 9h6v6H9zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3', def: [5, 3], min: [2, 1], ready: true },
-    ram: { name: 'RAM', type: 'widget', icon: 'M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M5 16v3M19 16v3', def: [4, 2], min: [2, 1], ready: true },
-    disks: { name: 'Ổ đĩa', type: 'widget', icon: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3', def: [4, 3], min: [2, 2], ready: true },
-    net: { name: 'Mạng', type: 'widget', icon: 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3', def: [3, 3], min: [2, 1], ready: true },
-    media: { name: 'Media đầy đủ', type: 'widget', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z', def: [4, 6], min: [3, 3], ready: true },
-    gpu: { name: 'GPU', type: 'widget', icon: 'M2 7h20v10H2zM8 12h.01M12 10v4M16 10v4M6 17v3M18 17v3', def: [5, 3], min: [2, 1], ready: true },
-    temps: { name: 'Nhiệt độ', type: 'widget', icon: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z', def: [4, 3], min: [2, 2], ready: true },
-    nowplaying: { name: 'Thanh đang phát', type: 'widget', icon: 'M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', def: [8, 1], min: [4, 1], ready: true },
-    playlist: { name: 'Danh sách bài', type: 'widget', icon: 'M3 6h12M3 12h12M3 18h8M17 18V9l4-1', def: [4, 6], min: [3, 3], ready: true },
-    lyrics: { name: 'Lời bài hát', type: 'widget', icon: 'M4 6h16M4 10h10M4 14h16M4 18h8', def: [4, 6], min: [3, 2], ready: true },
-    'discord.voice': { name: 'Discord: kênh thoại', type: 'widget', icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', def: [3, 6], min: [3, 3], ready: true },
-    'discord.servers': { name: 'Discord: server và kênh', type: 'widget', icon: 'M4 4h6v6H4zM4 14h6v6H4zM14 6h7M14 12h7M14 18h5', def: [5, 6], min: [4, 3], ready: true },
-    'discord.notes': { name: 'Discord: thông báo', type: 'widget', icon: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0', def: [4, 6], min: [3, 3], ready: true }
+    'obs.vcam': K('OBS: Camera ảo', 'M3 7h12v10H3zM15 10l6-3v10l-6-3z'),
+    clock: W('Đồng hồ', 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', [3, 2], [2, 1]),
+    cpu: W('CPU', 'M9 9h6v6H9zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3', [5, 3], [2, 1]),
+    ram: W('RAM', 'M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M5 16v3M19 16v3', [4, 2], [2, 1]),
+    disks: W('Ổ đĩa', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3', [4, 3], [2, 2]),
+    net: W('Mạng', 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3', [3, 3], [2, 1]),
+    media: W('Media đầy đủ', 'M3 5h18v14H3zM10 9l5 3-5 3z', [4, 6], [3, 3]),
+    gpu: W('GPU', 'M2 7h20v10H2zM8 12h.01M12 10v4M16 10v4M6 17v3M18 17v3', [5, 3], [2, 1]),
+    temps: W('Nhiệt độ', 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z', [4, 3], [2, 2]),
+    nowplaying: W('Thanh đang phát', 'M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', [8, 1], [4, 1]),
+    playlist: W('Danh sách bài', 'M3 6h12M3 12h12M3 18h8M17 18V9l4-1', [4, 6], [3, 3]),
+    lyrics: W('Lời bài hát', 'M4 6h16M4 10h10M4 14h16M4 18h8', [4, 6], [3, 2]),
+    'discord.voice': W('Discord: kênh thoại', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', [3, 6], [3, 3]),
+    'discord.servers': W('Discord: server và kênh', 'M4 4h6v6H4zM4 14h6v6H4zM14 6h7M14 12h7M14 18h5', [5, 6], [4, 3]),
+    'discord.notes': W('Discord: thông báo', 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0', [4, 6], [3, 3])
   };
   const UNKNOWN = { name: 'Không rõ', type: 'widget', icon: 'M12 17h.01M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3', def: [2, 2], min: [1, 1], ready: false };
   const cat = (kind) => CATALOG[kind] || Object.assign({}, UNKNOWN, { name: kind });
@@ -199,6 +203,7 @@
 
   function adopt(text) {
     const obj = JSON.parse(text);
+    if (!obj || !Array.isArray(obj.pages) || !obj.pages.length) throw new Error('layout.json không có trang nào');
     for (const p of obj.pages || []) for (const w of p.widgets || []) w._id = 'w' + (++seq);
     st.layout = obj;
     st.pageIdx = Math.min(st.pageIdx, obj.pages.length - 1);
@@ -212,10 +217,11 @@
   }
 
   const page = () => st.layout.pages[st.pageIdx];
-  const selWidget = () => (st.sel ? page().widgets.find((w) => w._id === st.sel) || null : null);
+  const byId = (id) => page().widgets.find((w) => w._id === id);
+  const selWidget = () => (st.sel ? byId(st.sel) || null : null);
 
-  function fits(c, id, p) {
-    p = p || page();
+  function fits(c, id) {
+    const p = page();
     if (c.x < 0 || c.y < 0 || c.x + c.w > p.cols || c.y + c.h > p.rows) return false;
     return p.widgets.every((o) => o._id === id || o.x + o.w <= c.x || c.x + c.w <= o.x || o.y + o.h <= c.y || c.y + c.h <= o.y);
   }
@@ -241,7 +247,7 @@
       await api('PUT', '/layout', text);
       st.lastSaved = text;
       const d = new Date();
-      st.savedAt = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+      st.savedAt = hhmm(d) + ':' + pad(d.getSeconds());
       st.saveError = '';
     } catch (e) {
       st.saveError = e.code === 401 ? 'Thiếu khóa Studio, chưa lưu được' : 'Chưa lưu được: ' + e.message;
@@ -263,7 +269,7 @@
   // ---------- thao tác ----------
   function place(id, c) {
     if (!fits(c, id)) { toast('Không đủ chỗ: bị chồng lên ô khác hoặc ra ngoài lưới'); return; }
-    commit(() => Object.assign(page().widgets.find((w) => w._id === id), c));
+    commit(() => Object.assign(byId(id), c));
   }
 
   function addKind(kind) {
@@ -337,7 +343,7 @@
     const btn = e.target.closest('[data-act="tile"], [data-act="grip"]');
     if (!btn || e.button !== 0) return;
     const id = btn.closest('.tile').dataset.id;
-    const w = page().widgets.find((x) => x._id === id);
+    const w = byId(id);
     if (!w) return;
     e.preventDefault();
     const scale = btn.getBoundingClientRect().width / btn.offsetWidth || 1;
@@ -384,7 +390,7 @@
     st.focusId = d.id;
     const same = g.x === o.x && g.y === o.y && g.w === o.w && g.h === o.h;
     if (g.ok && !same) {
-      commit(() => Object.assign(page().widgets.find((w) => w._id === d.id), { x: g.x, y: g.y, w: g.w, h: g.h }));
+      commit(() => Object.assign(byId(d.id), { x: g.x, y: g.y, w: g.w, h: g.h }));
     } else {
       renderGrid();
       if (!g.ok) toast('Bị chồng lên ô khác nên đã hủy. Thả vào chỗ trống nhé.');
@@ -395,7 +401,7 @@
     const btn = e.target.closest('[data-act="tile"]');
     if (!btn) return;
     const id = btn.closest('.tile').dataset.id;
-    const w = page().widgets.find((x) => x._id === id);
+    const w = byId(id);
     if (!w) return;
     st.focusId = id;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(id); return; }
@@ -413,7 +419,7 @@
   function sample(kind) {
     const d = new Date();
     return ({
-      clock: [pad(d.getHours()) + ':' + pad(d.getMinutes()), d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' })],
+      clock: [hhmm(d), viDate(d)],
       cpu: ['31%', 'Tải CPU'], gpu: ['58°C', 'Tải 42%'], temps: ['52° · 58°', 'CPU · GPU'],
       ram: ['12.8 GB', 'trên 32 GB'], disks: ['C: 63%', 'D: 81% · E: 47%'], net: ['51.2 Mbps', 'Lên 3.8 Mbps'],
       nowplaying: ['Bài đang phát', 'Nghệ sĩ · Spotify'], media: ['Bài đang phát', 'Nút điều khiển nhạc'],
@@ -465,8 +471,8 @@
     scr.style.background = lookBg(a.theme, a.bg, 0.6);
     scr.style.color = T.text;
     const d = new Date();
-    $('mock-clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
-    $('mock-date').textContent = d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
+    $('mock-clock').textContent = hhmm(d);
+    $('mock-date').textContent = viDate(d);
     $('mock-date').style.color = T.muted;
     $('mock-pc').textContent = st.status ? st.status.machine : '';
     $('mock-dots').innerHTML = st.layout.pages.map((_, i) =>
@@ -477,11 +483,16 @@
   }
 
   // Trạng thái được hỏi lại mỗi 2 giây: chỉ thay HTML khi nội dung đổi, kẻo nút đang bấm/đang chọn bị thay mới.
+  // Chỉ thay khi HTML đổi. Vẽ lại theo chu kỳ (trạng thái mỗi 2 giây) thì giữ chữ đang gõ dở và con trỏ trong các ô có id.
   function setHtml(el, html) {
-    if (el.dataset.html !== html) {
-      el.innerHTML = html;
-      el.dataset.html = html;
-    }
+    if (el.dataset.html === html) return;
+    const typed = [...el.querySelectorAll('input[id]')].map((i) => [i.id, i.value]);
+    const a = document.activeElement, f = el.contains(a) && a.id ? [a.id, a.selectionStart, a.selectionEnd] : null;
+    el.innerHTML = html;
+    el.dataset.html = html;
+    for (const [id, v] of typed) { const i = $(id); if (i) i.value = v; }
+    const again = f && $(f[0]);
+    if (again) { again.focus(); try { again.setSelectionRange(f[1], f[2]); } catch (_) { /* ô không có con trỏ chữ */ } }
   }
 
   function renderSide() {
@@ -497,7 +508,7 @@
     setHtml($('pages'), st.layout.pages.map((p, i) => {
       const name = esc(p.name || 'Trang ' + (i + 1));
       return `<div class="page-row"><button type="button" class="side-btn" data-page="${i}" aria-pressed="${!st.pane && i === st.pageIdx}"><span>${name}</span><span class="meta">${p.hidden ? 'trang con · ' : ''}${p.widgets.length} ô</span></button>` +
-        `<button type="button" class="grip" data-grip="${i}" aria-label="Đổi thứ tự trang ${name}: kéo, hoặc phím mũi tên lên/xuống" title="Kéo để đổi thứ tự">${svg('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button></div>`;
+        `<button type="button" class="page-grip" data-grip="${i}" aria-label="Đổi thứ tự trang ${name}: kéo, hoặc phím mũi tên lên/xuống" title="Kéo để đổi thứ tự">${svg('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01')}</button></div>`;
     }).join(''));
     $('nav-connect').setAttribute('aria-pressed', String(st.pane === 'connect'));
     $('nav-look').setAttribute('aria-pressed', String(st.pane === 'look'));
@@ -550,13 +561,17 @@
   const STEP_KINDS = ['key.app', 'key.web', 'key.folder', 'key.hotkey', 'key.text', 'key.speaker', 'key.mic', 'key.deafen', 'key.media', 'key.shot',
     'obs.rec', 'obs.pause', 'obs.live', 'obs.scene', 'obs.audio', 'obs.source', 'obs.shot', 'obs.replay', 'obs.vcam'];
   const obsInfo = () => (st.status && st.status.obs) || { status: 'off', scenes: [], audio: [], sources: [] };
-  /// Ô chọn trong danh sách OBS gửi về; giá trị đã lưu mà OBS không còn thì vẫn giữ để không mất.
-  function obsSelect(id, attrs, list, value, empty) {
-    const v = esc(value || '');
+  /// Ô chọn; giá trị đã lưu mà danh sách không còn (app gỡ, cảnh OBS đổi tên...) thì vẫn giữ để không mất.
+  function selectHtml(id, attrs, opts, value, empty, missing) {
     return `<select id="${id}" ${attrs}><option value="">${empty}</option>` +
-      list.map((n) => `<option${n === value ? ' selected' : ''}>${esc(n)}</option>`).join('') +
-      (value && !list.includes(value) ? `<option value="${v}" selected>${v} (không thấy trong OBS)</option>` : '') + '</select>';
+      opts.map(([v, label]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(label)}</option>`).join('') +
+      (value && !opts.some(([v]) => v === value) ? `<option value="${esc(value)}" selected>${esc(value)}${missing}</option>` : '') + '</select>';
   }
+  const named = (list) => list.map((n) => [n, n]);
+  const obsSelect = (id, attrs, list, value, empty) => selectHtml(id, attrs, named(list), value, empty, ' (không thấy trong OBS)');
+  const stepper = (label, attr, f, v) =>
+    `<div class="stepper"><span>${label}</span><button type="button" ${attr}="${f}" data-d="-1" aria-label="Giảm ${label}">−</button>` +
+    `<output>${v}</output><button type="button" ${attr}="${f}" data-d="1" aria-label="Tăng ${label}">+</button></div>`;
   const field = (id, label, input, hint) =>
     `<div class="field"><label for="${id}">${label}</label>${input}${hint ? `<small class="muted">${hint}</small>` : ''}</div>`;
 
@@ -566,18 +581,14 @@
     switch (kind) {
       case 'key.app': {
         if (!apps) { loadApps(); return '<p class="muted small">Đang lấy danh sách app…</p>'; }
-        const known = apps.some((a) => a.path === value);
-        return `<select id="${id}" ${attrs}><option value="">Chọn app…</option>` +
-          apps.map((a) => `<option value="${esc(a.path)}"${a.path === value ? ' selected' : ''}>${esc(a.name)}</option>`).join('') +
-          (value && !known ? `<option value="${v}" selected>${v}</option>` : '') + '</select>';
+        return selectHtml(id, attrs, apps.map((a) => [a.path, a.name]), value, 'Chọn app…', '');
       }
       case 'key.web': return `<input id="${id}" ${attrs} value="${v}" placeholder="https://youtube.com" spellcheck="false">`;
       case 'key.folder': return `<input id="${id}" ${attrs} value="${v}" placeholder="D:\\Downloads" spellcheck="false">`;
       case 'key.hotkey': return `<input id="${id}" ${attrs} data-hotkey value="${v}" placeholder="Bấm vào đây rồi nhấn tổ hợp phím" readonly>`;
       case 'key.text': return `<textarea id="${id}" ${attrs} rows="3" placeholder="Đoạn chữ sẽ được gõ vào ô đang chọn">${v}</textarea>`;
       case 'key.keyfolder':
-        return `<select id="${id}" ${attrs}><option value="">Chọn trang con…</option>` +
-          st.layout.pages.filter((p) => p.hidden).map((p) => `<option${p.name === value ? ' selected' : ''}>${esc(p.name)}</option>`).join('') + '</select>';
+        return selectHtml(id, attrs, named(st.layout.pages.filter((p) => p.hidden).map((p) => p.name)), value, 'Chọn trang con…', ' (không còn là trang con)');
       case 'obs.scene': return obsSelect(id, attrs, obsInfo().scenes, value, 'Chọn cảnh…');
       case 'obs.audio': return obsSelect(id, attrs, obsInfo().audio, value, 'Chọn nguồn âm thanh…');
       case 'obs.source': return obsSelect(id, attrs, obsInfo().sources, value, 'Chọn nguồn…');
@@ -609,7 +620,7 @@
     let html = '';
     const input = targetInput(k, w.target, 'key-target', 'data-target');
     if (input) html += field('key-target', { 'key.app': 'App', 'key.web': 'Trang web', 'key.folder': 'Thư mục', 'key.hotkey': 'Tổ hợp phím', 'key.text': 'Đoạn chữ', 'key.keyfolder': 'Trang con', 'obs.scene': 'Cảnh', 'obs.audio': 'Nguồn âm thanh', 'obs.source': 'Nguồn' }[k], input, hints[k]);
-    else if (hints[k]) html += `<p class="muted small" style="margin:0;line-height:1.5">${hints[k]}</p>`;
+    else if (hints[k]) html += `<p class="muted small">${hints[k]}</p>`;
     if (k.startsWith('obs.') && obsInfo().status !== 'ready') html += '<p class="note-warn">Chưa nối được OBS nên chưa có danh sách cảnh / nguồn. Xem cách nối ở mục Kết nối thiết bị › OBS.</p>';
     if (k === 'key.keyfolder' && !st.layout.pages.some((p) => p.hidden)) html += '<p class="note-warn">Chưa có trang con nào. Tạo trang mới, bỏ chọn ô, rồi tích "Trang con" ở mục Trang này.</p>';
     if (k === 'key.macro') {
@@ -656,7 +667,7 @@
       html += '<h3>Vị trí và kích thước</h3>';
       for (const [label, f] of [['Cột', 'x'], ['Hàng', 'y'], ['Rộng', 'w'], ['Cao', 'h']]) {
         const v = f === 'x' || f === 'y' ? w[f] + 1 : w[f];
-        html += `<div class="stepper"><span>${label}</span><button type="button" data-step="${f}" data-d="-1" aria-label="Giảm ${label}">−</button><output>${v}</output><button type="button" data-step="${f}" data-d="1" aria-label="Tăng ${label}">+</button></div>`;
+        html += stepper(label, 'data-step', f, v);
       }
       if (!key) {
         const sizes = [['S', c.min], ['M', c.def], ['L', [c.def[0] + 2, c.def[1] + 1]], ['XL', [c.def[0] + 4, c.def[1] + 2]]]
@@ -667,21 +678,28 @@
       html += '<button type="button" class="btn danger" data-act="remove">Xóa khỏi trang</button>';
     } else {
       const used = p.widgets.reduce((a, x) => a + x.w * x.h, 0), total = p.cols * p.rows;
-      html += `<h3>Trang này</h3><p style="margin:0;font-size:13px">${p.widgets.length} ô · dùng ${used}/${total} ô lưới (${Math.round(used / total * 100)}%)</p>`;
-      html += '<p class="muted small" style="margin:0;line-height:1.5">Bấm vào một ô trên điện thoại để chỉnh.</p>';
+      html += `<h3>Trang này</h3><p style="font-size:13px">${p.widgets.length} ô · dùng ${used}/${total} ô lưới (${Math.round(used / total * 100)}%)</p>`;
+      html += '<p class="muted small">Bấm vào một ô trên điện thoại để chỉnh.</p>';
       const g = gridView(p);
       html += `<h3>${g.keys ? 'Lưới phím' : 'Lưới trang'}</h3>`;
       for (const [label, f, v] of [[g.keys ? 'Phím mỗi hàng' : 'Số cột', 'c', g.c], [g.keys ? 'Số hàng phím' : 'Số hàng', 'r', g.r]]) {
-        html += `<div class="stepper"><span>${label}</span><button type="button" data-grid="${f}" data-d="-1" aria-label="Giảm ${label}">−</button><output>${v}</output><button type="button" data-grid="${f}" data-d="1" aria-label="Tăng ${label}">+</button></div>`;
+        html += stepper(label, 'data-grid', f, v);
       }
-      html += `<p class="muted small" style="margin:0;line-height:1.5">${g.keys
+      html += `<p class="muted small">${g.keys
         ? `Trang chỉ có phím: đổi số này thì các phím tự xếp lại theo thứ tự, mỗi phím một ô. Chứa được ${g.c * g.r} phím.`
         : 'Trang có widget: đây là số ô lưới; widget và phím chiếm nhiều ô. Muốn bớt cột / hàng thì dời các ô ở mép trước.'}</p>`;
       html += `<label class="check"><input type="checkbox" id="page-hidden"${p.hidden ? ' checked' : ''}> Trang con (ẩn khỏi vuốt, chỉ mở bằng phím Thư mục phím)</label>`;
     }
     html += `<div class="sep"></div><button type="button" class="btn" data-act="json" aria-expanded="${st.showJson}">${st.showJson ? 'Ẩn layout.json' : 'Xem layout.json'}</button>`;
     if (st.showJson) html += `<pre class="json">${esc(serialize())}</pre>`;
-    $('inspector').innerHTML = html;
+    // Vẽ lại sau +/−, chọn trong danh sách...: đưa con trỏ bàn phím về đúng nút / ô cũ.
+    // Không áp cho ô gõ chữ: chúng chỉ đổi khi rời ô (Tab, bấm chỗ khác), kéo con trỏ về là kẹt.
+    const ins = $('inspector'), a = document.activeElement;
+    const keep = ins.contains(a) && (a.tagName === 'BUTTON' || a.tagName === 'SELECT' || a.type === 'checkbox' || a.hasAttribute('data-hotkey'));
+    const sel = keep && (a.id ? '#' + a.id : a.tagName + [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join(''));
+    ins.innerHTML = html;
+    const again = sel && ins.querySelector(sel);
+    if (again) again.focus();
   }
 
   function renderLib() {
@@ -703,99 +721,97 @@
     offline: 'Mất liên lạc. Rút cáp ra cắm lại'
   };
 
+  // Các dòng chữ trên trang Kết nối thiết bị.
+  const note = (t) => `<p class="muted small">${t}</p>`;
+  const stateLine = (t, tone) => `<p class="state${tone ? ' ' + tone : ''}">${t}</p>`;
+  const errLine = (e) => (e ? `<p class="small tone-danger">${esc(e)}</p>` : '');
+  const copyRow = (text, label) =>
+    `<div class="hrow"><code class="input grow">${esc(text)}</code><button type="button" class="btn" data-copy="${esc(text)}">${label}</button></div>`;
+
   function usbHtml(u) {
-    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
-    if (!u || !u.adb) return p('Không tìm thấy adb.exe trên máy, nên chưa dùng được cáp. Cài Android SDK Platform Tools (Android Studio có sẵn), rồi chạy lại DeckAgent.');
+    if (!u || !u.adb) return note('Không tìm thấy adb.exe trên máy, nên chưa dùng được cáp. Cài Android SDK Platform Tools (Android Studio có sẵn), rồi chạy lại DeckAgent.');
     const list = u.devices.length
       ? '<ul class="ip-list">' + u.devices.map((d) =>
-          `<li><b>${esc(d.serial)}</b> <span style="color:${d.forwarded ? 'var(--ok)' : 'var(--warn)'}">${esc(d.forwarded ? USB_STATE.device : USB_STATE[d.state] || d.state)}</span></li>`).join('') + '</ul>'
-      : p('Chưa thấy điện thoại nào. Cắm cáp và bật Gỡ lỗi USB trên điện thoại.');
-    return list + p('Trên điện thoại chọn tab "Cáp USB" rồi nhập mã ghép đôi (chỉ lần đầu). adb: ' + esc(u.adb));
+          `<li><b>${esc(d.serial)}</b> <span class="${d.forwarded ? 'tone-ok' : 'tone-warn'}">${esc(d.forwarded ? USB_STATE.device : USB_STATE[d.state] || d.state)}</span></li>`).join('') + '</ul>'
+      : note('Chưa thấy điện thoại nào. Cắm cáp và bật Gỡ lỗi USB trên điện thoại.');
+    return list + note('Trên điện thoại chọn tab "Cáp USB" rồi nhập mã ghép đôi (chỉ lần đầu). adb: ' + esc(u.adb));
   }
 
   /// Hướng dẫn bật nhiệt độ CPU theo đúng bước còn thiếu trên máy này.
   function cpuTempHtml(c) {
-    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
     if (!c) return '';
-    if (c.ok) return `<p style="margin:0;font-size:13px;color:var(--ok)">Đang đọc được nhiệt độ CPU.</p>`;
+    if (c.ok) return stateLine('Đang đọc được nhiệt độ CPU.', 'tone-ok');
     if (!c.pawnio) {
-      const cmd = 'winget install namazso.PawnIO';
-      return p('Windows không cho chương trình bình thường đọc cảm biến nhiệt bên trong CPU. Cần cài driver <b>PawnIO</b> (driver chính thức mà thư viện đọc cảm biến dùng, chạy ở tầng nhân Windows). Chỉ cài một lần.') +
-        p('1. Mở PowerShell bằng quyền Admin (bấm phải nút Start › Terminal (Admin)), dán lệnh này rồi Enter:') +
-        `<div style="display:flex;gap:8px;align-items:center"><code class="input" style="display:flex;align-items:center;flex:1">${cmd}</code>` +
-        `<button type="button" class="btn" data-copy="${cmd}">Chép lệnh</button></div>` +
-        p('2. Chạy lại DeckAgent bằng quyền Admin.') +
-        p('Không cài cũng được: mọi thứ khác vẫn chạy, chỉ ô nhiệt độ CPU hiện "--".');
+      return note('Windows không cho chương trình bình thường đọc cảm biến nhiệt bên trong CPU. Cần cài driver <b>PawnIO</b> (driver chính thức mà thư viện đọc cảm biến dùng, chạy ở tầng nhân Windows). Chỉ cài một lần.') +
+        note('1. Mở PowerShell bằng quyền Admin (bấm phải nút Start › Terminal (Admin)), dán lệnh này rồi Enter:') +
+        copyRow('winget install namazso.PawnIO', 'Chép lệnh') +
+        note('2. Chạy lại DeckAgent bằng quyền Admin.') +
+        note('Không cài cũng được: mọi thứ khác vẫn chạy, chỉ ô nhiệt độ CPU hiện "--".');
     }
-    if (!c.admin) return p('Đã có driver PawnIO. Còn thiếu một bước: tắt DeckAgent rồi chạy lại bằng quyền Admin (ví dụ mở VS Code bằng "Run as administrator" rồi chạy dotnet run).');
-    return p('Đã có PawnIO và quyền Admin mà vẫn chưa đọc được: có thể thư viện chưa hỗ trợ cảm biến của CPU này.');
+    if (!c.admin) return note('Đã có driver PawnIO. Còn thiếu một bước: tắt DeckAgent rồi chạy lại bằng quyền Admin (ví dụ mở VS Code bằng "Run as administrator" rồi chạy dotnet run).');
+    return note('Đã có PawnIO và quyền Admin mà vẫn chưa đọc được: có thể thư viện chưa hỗ trợ cảm biến của CPU này.');
   }
 
   // Liên kết Spotify: hướng dẫn tạo app riêng, nhập Client ID, mở trang đăng nhập Spotify.
   function spotifyHtml(sp) {
-    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
     if (!sp) return '';
-    const err = sp.error ? `<p class="small" style="margin:0;color:var(--danger)">${esc(sp.error)}</p>` : '';
+    const err = errLine(sp.error);
     if (sp.linked) {
-      return `<p style="margin:0;font-size:13px;color:var(--ok)">Đã liên kết. Điện thoại hiện danh sách bài sắp phát và âm lượng Spotify.</p>` + err +
+      return stateLine('Đã liên kết. Điện thoại hiện danh sách bài sắp phát và âm lượng Spotify.', 'tone-ok') + err +
         '<div><button type="button" class="btn danger" data-sp="unlink">Hủy liên kết</button></div>';
     }
-    return p('Để xem danh sách bài sắp phát và chỉnh âm lượng Spotify. Cần tài khoản <b>Spotify Premium</b>. Làm một lần:') +
-      p('1. Mở <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, đăng nhập bằng tài khoản Spotify của bạn, bấm <b>Create app</b>.') +
-      p('2. Tên và mô tả điền gì cũng được. Ô <b>Redirect URI</b> dán đúng địa chỉ này rồi bấm Add; phần API chọn <b>Web API</b>; bấm Save.') +
-      `<div style="display:flex;gap:8px;align-items:center"><code class="input" style="display:flex;align-items:center;flex:1">${esc(sp.redirectUri)}</code>` +
-      `<button type="button" class="btn" data-copy="${esc(sp.redirectUri)}">Chép</button></div>` +
-      p('3. Mở app vừa tạo › Settings, chép <b>Client ID</b> dán vào ô dưới, bấm Liên kết. Một tab Spotify mở ra, bấm Đồng ý.') +
-      `<div style="display:flex;gap:8px;align-items:center"><label for="sp-client" class="sr-only">Client ID</label>` +
-      `<input id="sp-client" class="input" style="flex:1" placeholder="Client ID (32 ký tự)" value="${esc(sp.clientId || '')}" autocomplete="off" spellcheck="false">` +
+    return note('Để xem danh sách bài sắp phát và chỉnh âm lượng Spotify. Cần tài khoản <b>Spotify Premium</b>. Làm một lần:') +
+      note('1. Mở <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, đăng nhập bằng tài khoản Spotify của bạn, bấm <b>Create app</b>.') +
+      note('2. Tên và mô tả điền gì cũng được. Ô <b>Redirect URI</b> dán đúng địa chỉ này rồi bấm Add; phần API chọn <b>Web API</b>; bấm Save.') +
+      copyRow(sp.redirectUri, 'Chép') +
+      note('3. Mở app vừa tạo › Settings, chép <b>Client ID</b> dán vào ô dưới, bấm Liên kết. Một tab Spotify mở ra, bấm Đồng ý.') +
+      '<div class="hrow"><label for="sp-client" class="sr-only">Client ID</label>' +
+      `<input id="sp-client" class="input grow" placeholder="Client ID (32 ký tự)" value="${esc(sp.clientId || '')}" autocomplete="off" spellcheck="false">` +
       '<button type="button" class="btn primary" data-sp="link">Liên kết Spotify</button></div>' + err;
   }
 
   // Discord: hướng dẫn tạo app riêng, nhập Client ID + Client Secret; agent tự nói chuyện với app Discord trên máy.
   function discordHtml(d) {
-    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
     if (!d) return '';
-    const err = d.error ? `<p class="small" style="margin:0;color:var(--danger)">${esc(d.error)}</p>` : '';
+    const err = errLine(d.error);
     const state = {
-      ready: ['ok', 'Đã kết nối với Discord. Điện thoại điều khiển được mic, kênh thoại và xem thông báo.'],
+      ready: ['tone-ok', 'Đã kết nối với Discord. Điện thoại điều khiển được mic, kênh thoại và xem thông báo.'],
       authorizing: ['', 'Mở app Discord trên máy tính: đang có hộp hỏi cho phép DeckApp. Bấm <b>Authorize</b>.'],
       connecting: ['', 'Đang kết nối với Discord…'],
       no_discord: ['', 'Discord chưa mở trên máy tính. Mở Discord là DeckApp tự kết nối.'],
-      error: ['danger', 'Chưa kết nối được.']
+      error: ['tone-danger', 'Chưa kết nối được.']
     }[d.status];
     if (d.status !== 'need_setup' && state) {
-      return `<p style="margin:0;font-size:13px${state[0] ? ';color:var(--' + state[0] + ')' : ''}">${state[1]}</p>` + err +
-        '<div style="display:flex;gap:8px"><button type="button" class="btn" data-dc="reconnect">Kết nối lại</button>' +
+      return stateLine(state[1], state[0]) + err +
+        '<div class="hrow"><button type="button" class="btn" data-dc="reconnect">Kết nối lại</button>' +
         '<button type="button" class="btn danger" data-dc="unlink">Gỡ liên kết</button></div>';
     }
-    return p('Để bật/tắt mic, vào kênh thoại nhanh và xem thông báo theo từng server. DeckApp nói chuyện với app Discord đang mở trên máy này (không dùng mật khẩu hay token tài khoản). Làm một lần:') +
-      p('1. Mở <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a>, đăng nhập đúng tài khoản Discord bạn dùng trên máy, bấm <b>New Application</b>, đặt tên (ví dụ DeckApp).') +
-      p('2. Mục <b>OAuth2</b> › Redirects › Add Redirect, dán địa chỉ này rồi bấm Save Changes:') +
-      `<div style="display:flex;gap:8px;align-items:center"><code class="input" style="display:flex;align-items:center;flex:1">${esc(d.redirectUri)}</code>` +
-      `<button type="button" class="btn" data-copy="${esc(d.redirectUri)}">Chép</button></div>` +
-      p('3. Cũng ở mục OAuth2: chép <b>Client ID</b>; bấm <b>Reset Secret</b> rồi chép <b>Client Secret</b>. Dán cả hai vào dưới, bấm Kết nối. Discord sẽ hỏi cho phép, bấm Authorize.') +
+    return note('Để bật/tắt mic, vào kênh thoại nhanh và xem thông báo theo từng server. DeckApp nói chuyện với app Discord đang mở trên máy này (không dùng mật khẩu hay token tài khoản). Làm một lần:') +
+      note('1. Mở <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a>, đăng nhập đúng tài khoản Discord bạn dùng trên máy, bấm <b>New Application</b>, đặt tên (ví dụ DeckApp).') +
+      note('2. Mục <b>OAuth2</b> › Redirects › Add Redirect, dán địa chỉ này rồi bấm Save Changes:') +
+      copyRow(d.redirectUri, 'Chép') +
+      note('3. Cũng ở mục OAuth2: chép <b>Client ID</b>; bấm <b>Reset Secret</b> rồi chép <b>Client Secret</b>. Dán cả hai vào dưới, bấm Kết nối. Discord sẽ hỏi cho phép, bấm Authorize.') +
       `<label for="dc-id" class="sr-only">Client ID</label><input id="dc-id" class="input" placeholder="Client ID (dãy số)" value="${esc(d.clientId || '')}" autocomplete="off" spellcheck="false">` +
-      '<div style="display:flex;gap:8px;align-items:center"><label for="dc-secret" class="sr-only">Client Secret</label>' +
-      '<input id="dc-secret" class="input" type="password" style="flex:1" placeholder="Client Secret" autocomplete="off" spellcheck="false">' +
+      '<div class="hrow"><label for="dc-secret" class="sr-only">Client Secret</label>' +
+      '<input id="dc-secret" class="input grow" type="password" placeholder="Client Secret" autocomplete="off" spellcheck="false">' +
       '<button type="button" class="btn primary" data-dc="setup">Kết nối Discord</button></div>' +
-      p('Client Secret chỉ lưu trong máy này (config.json), chỉ gửi cho Discord. Đừng chia sẻ file đó.') + err;
+      note('Client Secret chỉ lưu trong máy này (config.json), chỉ gửi cho Discord. Đừng chia sẻ file đó.') + err;
   }
 
   // OBS: agent tự đọc mật khẩu từ cấu hình OBS trên máy này; người dùng chỉ cần bật máy chủ WebSocket.
   function obsHtml(o) {
-    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
     if (!o) return '';
     if (o.status === 'ready') {
-      return `<p style="margin:0;font-size:13px;color:var(--ok)">Đã nối với OBS: ${o.scenes.length} cảnh, ${o.audio.length} nguồn âm thanh.</p>` +
-        p('Thêm cảnh hay nguồn mới trong OBS thì danh sách ở đây tự cập nhật.');
+      return stateLine(`Đã nối với OBS: ${o.scenes.length} cảnh, ${o.audio.length} nguồn âm thanh.`, 'tone-ok') +
+        note('Thêm cảnh hay nguồn mới trong OBS thì danh sách ở đây tự cập nhật.');
     }
-    if (o.status === 'off') return p('OBS chưa mở. Mở OBS Studio là DeckApp tự nối (OBS 28 trở lên).');
-    if (o.status === 'auth') return `<p class="small" style="margin:0;color:var(--danger)">OBS từ chối mật khẩu.</p>` +
-      p('DeckApp đọc mật khẩu từ cài đặt của OBS trên máy này. Trong OBS: <b>Công cụ › Cài đặt máy chủ WebSocket</b>, bấm Áp dụng một lần nữa rồi chờ vài giây.');
-    return p('OBS đang mở nhưng chưa bật máy chủ WebSocket. Làm một lần:') +
-      p('1. Trong OBS chọn menu <b>Công cụ › Cài đặt máy chủ WebSocket</b> (Tools › WebSocket Server Settings).') +
-      p('2. Tích <b>Bật máy chủ WebSocket</b> (Enable WebSocket server), bấm <b>OK</b>. Giữ nguyên cổng và mật khẩu, DeckApp tự đọc.') +
-      p('Vài giây sau mục này chuyển sang "Đã nối với OBS".');
+    if (o.status === 'off') return note('OBS chưa mở. Mở OBS Studio là DeckApp tự nối (OBS 28 trở lên).');
+    if (o.status === 'auth') return errLine('OBS từ chối mật khẩu.') +
+      note('DeckApp đọc mật khẩu từ cài đặt của OBS trên máy này. Trong OBS: <b>Công cụ › Cài đặt máy chủ WebSocket</b>, bấm Áp dụng một lần nữa rồi chờ vài giây.');
+    return note('OBS đang mở nhưng chưa bật máy chủ WebSocket. Làm một lần:') +
+      note('1. Trong OBS chọn menu <b>Công cụ › Cài đặt máy chủ WebSocket</b> (Tools › WebSocket Server Settings).') +
+      note('2. Tích <b>Bật máy chủ WebSocket</b> (Enable WebSocket server), bấm <b>OK</b>. Giữ nguyên cổng và mật khẩu, DeckApp tự đọc.') +
+      note('Vài giây sau mục này chuyển sang "Đã nối với OBS".');
   }
 
   // Kết nối qua cáp đi vào 127.0.0.1 của máy tính.
@@ -806,24 +822,25 @@
     setHtml($('connect'), !s ? '<p class="muted">Đang lấy thông tin từ DeckAgent…</p>' :
       '<h1>Kết nối thiết bị</h1>' +
       '<div class="panel"><h2>Điện thoại qua Wi‑Fi</h2>' +
-      '<p class="muted small" style="margin:0;line-height:1.6">Điện thoại và máy tính dùng chung Wi‑Fi. Trong app DeckApp, nhập một IP bên dưới và mã ghép đôi. Sai 5 lần thì IP đó bị khóa 1 phút.</p>' +
+      note('Điện thoại và máy tính dùng chung Wi‑Fi. Trong app DeckApp, nhập một IP bên dưới và mã ghép đôi. Sai 5 lần thì IP đó bị khóa 1 phút.') +
       `<span class="code">${esc(s.code.slice(0, 3) + ' ' + s.code.slice(3))}</span>` +
       '<ul class="ip-list">' + s.ips.map((x) => `<li><b>${esc(x.ip)}</b> <span class="muted">(${esc(x.nic)})</span></li>`).join('') + '</ul>' +
-      `<p class="muted small" style="margin:0">Cổng ${s.port}. Lần đầu nhớ mở tường lửa cho cổng này (lệnh trong README.md).</p></div>` +
-      `<div class="panel"><h2>Đang kết nối</h2><p style="margin:0;font-size:13px">${s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>'}</p></div>` +
+      note(`Cổng ${s.port}. Lần đầu nhớ mở tường lửa cho cổng này (lệnh trong README.md).`) + '</div>' +
+      '<div class="panel"><h2>Đang kết nối</h2>' + stateLine(s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>') + '</div>' +
       '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
       '<div class="panel" id="cpu-temp"><h2>Nhiệt độ CPU</h2>' + cpuTempHtml(s.cpuTemp) + '</div>' +
       '<div class="panel"><h2>Spotify</h2>' + spotifyHtml(s.spotify) + '</div>' +
       '<div class="panel"><h2>Discord</h2>' + discordHtml(s.discord) + '</div>' +
       '<div class="panel"><h2>OBS Studio</h2>' + obsHtml(s.obs) + '</div>' +
-      `<p class="muted small" style="margin:0">File layout: ${esc(s.layoutPath)}</p>`);
+      note('File layout: ' + esc(s.layoutPath)));
   }
 
   function renderBanner() {
     const b = $('banner');
     const msg = st.conn === 'token'
       ? 'Studio chưa có khóa. Mở Studio bằng đường link in trong cửa sổ DeckAgent (giữ Ctrl rồi bấm vào link).'
-      : st.conn === 'down' ? 'Không nói chuyện được với DeckAgent. Kiểm tra cửa sổ DeckAgent còn chạy không; Studio tự kết nối lại.' : '';
+      : st.conn === 'down' ? 'Không nói chuyện được với DeckAgent. Kiểm tra cửa sổ DeckAgent còn chạy không; Studio tự kết nối lại.'
+      : st.conn === 'bad' ? 'layout.json bị lỗi nên Studio chưa mở được. Sửa lại file (hoặc xóa file rồi chạy lại DeckAgent để tạo layout mặc định); Studio tự thử lại.' : '';
     b.hidden = !msg;
     b.textContent = msg;
   }
@@ -867,52 +884,40 @@
       st.pageIdx = st.layout.pages.length - 1; st.sel = null; st.pane = null;
     });
   });
-  $('nav-connect').addEventListener('click', () => { st.pane = st.pane === 'connect' ? null : 'connect'; st.sel = null; render(); });
+  const togglePane = (p) => { st.pane = st.pane === p ? null : p; st.sel = null; render(); };
+  $('nav-connect').addEventListener('click', () => togglePane('connect'));
   $('devices').addEventListener('click', (e) => {
     if (!e.target.closest('[data-goto]')) return;
     st.pane = 'connect'; st.sel = null; render();
     const el = $('cpu-temp');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
-  $('connect').addEventListener('click', async (e) => {
-    const sp = e.target.closest('[data-sp]');
+  // Nút trên trang Kết nối: gọi agent, báo kết quả rồi lấy lại trạng thái.
+  async function act(fn) {
+    try { toast(await fn()); pollStatus(); } catch (err) { toast(err.message); }
+  }
+  $('connect').addEventListener('click', (e) => {
+    const sp = e.target.closest('[data-sp]'), dc = e.target.closest('[data-dc]'), cp = e.target.closest('[data-copy]');
     if (sp) {
-      try {
-        if (sp.dataset.sp === 'unlink') {
-          await api('POST', '/spotify/unlink');
-          toast('Đã hủy liên kết Spotify');
-        } else {
-          const clientId = $('sp-client').value.trim();
-          const r = await (await api('POST', '/spotify/start', JSON.stringify({ clientId }))).json();
-          window.open(r.url, '_blank', 'noopener');
-          toast('Đăng nhập Spotify trong tab mới, bấm Đồng ý');
-        }
-        pollStatus();
-      } catch (err) {
-        toast(err.message);
-      }
-      return;
-    }
-    const dc = e.target.closest('[data-dc]');
-    if (dc) {
-      try {
-        const act = dc.dataset.dc;
-        if (act === 'setup') {
+      act(async () => {
+        if (sp.dataset.sp === 'unlink') { await api('POST', '/spotify/unlink'); return 'Đã hủy liên kết Spotify'; }
+        const r = await (await api('POST', '/spotify/start', JSON.stringify({ clientId: $('sp-client').value.trim() }))).json();
+        window.open(r.url, '_blank', 'noopener');
+        return 'Đăng nhập Spotify trong tab mới, bấm Đồng ý';
+      });
+    } else if (dc) {
+      act(async () => {
+        const a = dc.dataset.dc;
+        if (a === 'setup') {
           await api('POST', '/discord/setup', JSON.stringify({ clientId: $('dc-id').value.trim(), clientSecret: $('dc-secret').value.trim() }));
-          toast('Mở Discord và bấm Authorize trong hộp hỏi');
-        } else {
-          await api('POST', '/discord/' + act);
-          toast(act === 'unlink' ? 'Đã gỡ liên kết Discord' : 'Đang kết nối lại');
+          return 'Mở Discord và bấm Authorize trong hộp hỏi';
         }
-        pollStatus();
-      } catch (err) {
-        toast(err.message);
-      }
-      return;
+        await api('POST', '/discord/' + a);
+        return a === 'unlink' ? 'Đã gỡ liên kết Discord' : 'Đang kết nối lại';
+      });
+    } else if (cp) {
+      navigator.clipboard.writeText(cp.dataset.copy).then(() => toast('Đã chép'), () => toast('Không chép được, hãy bôi đen rồi Ctrl + C'));
     }
-    const b = e.target.closest('[data-copy]');
-    if (!b) return;
-    try { await navigator.clipboard.writeText(b.dataset.copy); toast('Đã chép lệnh'); } catch (_) { toast('Không chép được, hãy bôi đen lệnh rồi Ctrl + C'); }
   });
   $('page-title').addEventListener('change', (e) => {
     const v = e.target.value.trim();
@@ -969,9 +974,8 @@
     commit(() => { st.layout.pages.splice(st.pageIdx, 1); st.pageIdx = Math.max(0, st.pageIdx - 1); st.sel = null; });
     toast('Đã xóa trang ' + name + '. Bấm Hoàn tác nếu nhầm.');
   });
-  const openLook = () => { st.pane = st.pane === 'look' ? null : 'look'; st.sel = null; render(); };
-  $('nav-look').addEventListener('click', openLook);
-  $('go-look').addEventListener('click', openLook);
+  $('nav-look').addEventListener('click', () => togglePane('look'));
+  $('go-look').addEventListener('click', () => togglePane('look'));
   $('look-body').addEventListener('click', (e) => {
     const b = e.target.closest('[data-look-k]');
     if (b && !b.disabled) setLook(b.dataset.lookK, b.dataset.lookV);
@@ -1048,8 +1052,6 @@
       if (i != null) w.steps[+i].target = combo;
       else if (combo) w.target = combo; else delete w.target;
     });
-    const again = document.getElementById(e.target.id);
-    if (again) again.focus();
   });
 
   // File bị sửa ở chỗ khác (VS Code…): quay lại cửa sổ Studio thì tải lại.
@@ -1057,13 +1059,13 @@
     if (!st.layout || st.saving || drag) return;
     try {
       const text = await (await api('GET', '/layout')).text();
-      if (text !== st.lastSaved) {
-        st.lastSaved = text;
-        adopt(text);
-        st.hist = [];
-        render();
-        toast('Đã tải lại layout.json vì file vừa được sửa ở nơi khác');
-      }
+      // Trong lúc chờ mà người dùng sửa tiếp, hoặc còn thay đổi chưa lưu được: giữ bản đang có trên Studio.
+      if (text === st.lastSaved || st.saving || st.saveError || drag) return;
+      try { adopt(text); } catch (_) { toast('layout.json vừa sửa ở nơi khác bị lỗi, Studio giữ bản cũ'); return; }
+      st.lastSaved = text;
+      st.hist = [];
+      render();
+      toast('Đã tải lại layout.json vì file vừa được sửa ở nơi khác');
     } catch (_) { /* pollStatus sẽ báo lỗi */ }
   });
 
@@ -1090,12 +1092,12 @@
   async function start() {
     try {
       const text = await (await api('GET', '/layout')).text();
+      try { adopt(text); } catch (_) { const bad = new Error('bad'); bad.code = 'bad'; throw bad; }
       st.lastSaved = text;
-      adopt(text);
       await pollStatus();
       render();
     } catch (e) {
-      st.conn = e.code === 401 ? 'token' : 'down';
+      st.conn = e.code === 401 ? 'token' : e.code === 'bad' ? 'bad' : 'down';
       renderBanner();
       setTimeout(start, 3000);
       return;

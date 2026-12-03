@@ -259,11 +259,15 @@ public sealed class KeyActions
         }
     }
 
+    // Icon theo đường dẫn app, giữ suốt phiên: mỗi lần điện thoại kết nối hay lưu layout không phải trích lại.
+    // shortcut: app đổi icon ở cùng đường dẫn thì phải khởi động lại agent mới thấy icon mới.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Tin {"type":"keyicons", icons:{"trang/ô": base64}} cho mọi phím mở app trong layout.</summary>
     public async Task<string> IconsJsonAsync()
     {
         var icons = new Dictionary<string, string>();
-        var cache = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var cache = _iconCache;
         var pages = JsonNode.Parse(_layout.Raw())?["pages"]?.AsArray() ?? [];
         for (var p = 0; p < pages.Count; p++)
         {

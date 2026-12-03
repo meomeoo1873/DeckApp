@@ -33,8 +33,10 @@ public sealed class AppConfig
     {
         lock (SaveLock)
         {
-            var opts = new JsonSerializerOptions { WriteIndented = true };
-            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(this, opts));
+            // Ghi ra file tạm rồi thay: máy tắt giữa chừng cũng không để lại config.json dở dang.
+            var tmp = ConfigPath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, ConfigPath, overwrite: true);
         }
     }
 
@@ -55,8 +57,12 @@ public sealed class AppConfig
             {
                 cfg = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(ConfigPath));
             }
-            catch
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
             {
+                // Giữ lại file hỏng để còn cứu tay được (có liên kết Spotify/Discord), không ghi đè lên nó.
+                var bad = ConfigPath + ".bad";
+                try { File.Move(ConfigPath, bad, overwrite: true); } catch (IOException) { }
+                Console.WriteLine($"config.json bị hỏng, đã tạo cài đặt mới. File cũ để ở: {bad}");
                 cfg = null;
             }
         }

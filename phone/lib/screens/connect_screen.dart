@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../connection.dart';
-import '../deck_widgets.dart';
+import '../deck_parts.dart';
 import '../theme.dart';
 
 /// Màn hình nhập IP máy tính và mã ghép đôi.

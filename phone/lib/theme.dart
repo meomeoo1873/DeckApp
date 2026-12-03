@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,7 +10,6 @@ import 'util.dart';
 class DeckTheme {
   const DeckTheme({
     required this.key,
-    required this.name,
     required this.dark,
     required this.base,
     required this.card,
@@ -39,7 +37,7 @@ class DeckTheme {
     this.bar = 'smooth',
   });
 
-  final String key, name;
+  final String key;
   final bool dark;
 
   /// Màu nền chính; glowA/glowB là hai quầng màu loang trên nền, bgGradient thay cả nền.
@@ -83,15 +81,28 @@ class DeckTheme {
 
   static const _barKeys = {'smooth', 'battery', 'ring', 'arc', 'ticks'};
 
+  static Map<String, String>? _lastLook;
+  static DeckTheme? _last;
+
+  /// Như fromLook, nhưng dùng lại theme cũ khi vẫn là bảng look đó (Connection chỉ thay bảng khi giao diện đổi),
+  /// thay vì dựng lại mỗi giây theo tin thông số.
+  static DeckTheme forLook(Map<String, String> look) {
+    if (!identical(look, _lastLook)) {
+      _last = fromLook(look);
+      _lastLook = look;
+    }
+    return _last!;
+  }
+
   /// Dựng theme từ mục "appearance"; giá trị lạ thì về mặc định (glass, A, graphite, smooth).
   static DeckTheme fromLook(Map<String, String> look) {
     final f = _fonts[look['font']] ?? _fonts['A']!;
     final g = _bgs[look['bg']] ?? _bgs['graphite']!;
     final bar = _barKeys.contains(look['bar']) ? look['bar']! : 'smooth';
 
-    DeckTheme dark(String key, String name, {required Color card, Gradient? cardGradient, required Color border, required double radius, bool glow = true, bool grid = false}) =>
+    DeckTheme dark(String key, {required Color card, Gradient? cardGradient, required Color border, required double radius, bool glow = true, bool grid = false}) =>
         DeckTheme(
-          key: key, name: name, dark: true, base: g.$1, glowA: glow ? g.$2 : null, glowB: glow ? g.$3 : null, grid: grid,
+          key: key, dark: true, base: g.$1, glowA: glow ? g.$2 : null, glowB: glow ? g.$3 : null, grid: grid,
           card: card, cardGradient: cardGradient, border: border, radius: radius,
           track: const Color(0x1AFFFFFF), text: const Color(0xFFF2F5FF), muted: const Color(0xFFA9B2CC),
           accent: const Color(0xFF5EE0FF), accent2: const Color(0xFFB794FF), mid: const Color(0xFFFFB020), hot: const Color(0xFFFF5A3C),
@@ -101,12 +112,12 @@ class DeckTheme {
 
     switch (look['theme']) {
       case 'flat':
-        return dark('flat', 'Đồng hồ đo đặc', card: const Color(0xFF141A26), border: const Color(0xFF1E2636), radius: 14, glow: false);
+        return dark('flat', card: const Color(0xFF141A26), border: const Color(0xFF1E2636), radius: 14, glow: false);
       case 'hud':
-        return dark('hud', 'HUD mảnh', card: const Color(0x065EE0FF), border: const Color(0x385EE0FF), radius: 4, glow: false, grid: true);
+        return dark('hud', card: const Color(0x065EE0FF), border: const Color(0x385EE0FF), radius: 4, glow: false, grid: true);
       case 'light':
         return DeckTheme(
-          key: 'light', name: 'Sáng ấm', dark: false, base: const Color(0xFFEFE8DA),
+          key: 'light', dark: false, base: const Color(0xFFEFE8DA),
           card: const Color(0xFFFBF7EF), border: const Color(0xFFE3D7C2), radius: 18,
           // Bóng nhỏ: trang vuốt ngang cắt mọi thứ ở mép lưới, bóng to sẽ thành một khung mờ.
           shadow: const [BoxShadow(color: Color(0x10503C1E), blurRadius: 6, offset: Offset(0, 2))],
@@ -117,7 +128,7 @@ class DeckTheme {
         );
       case 'server':
         return DeckTheme(
-          key: 'server', name: 'Phòng máy chủ', dark: true, base: const Color(0xFF0F1013),
+          key: 'server', dark: true, base: const Color(0xFF0F1013),
           card: const Color(0xFF17181D), border: const Color(0xFF26272F), radius: 12,
           track: const Color(0xFF2A2B33), text: const Color(0xFFECECF1), muted: const Color(0xFF9A9BA8),
           accent: const Color(0xFFA78BFA), accent2: const Color(0xFF5EE0FF), mid: const Color(0xFFFFB020), hot: const Color(0xFFFF5A5F),
@@ -126,7 +137,7 @@ class DeckTheme {
         );
       case 'home':
         return DeckTheme(
-          key: 'home', name: 'Nhà thông minh', dark: true, base: const Color(0xFF0A0A0A),
+          key: 'home', dark: true, base: const Color(0xFF0A0A0A),
           glowA: const Color(0x1FF5C26B), glowACenter: const Alignment(0.76, -1.0),
           card: const Color(0xFF161616), border: const Color(0xFF222222), radius: 30,
           track: const Color(0xFF2A2A2A), text: const Color(0xFFF5F5F4), muted: const Color(0xFFA3A3A0),
@@ -136,7 +147,7 @@ class DeckTheme {
         );
       case 'pastel':
         return DeckTheme(
-          key: 'pastel', name: 'Pastel y tế', dark: false, base: const Color(0xFFECE8FB),
+          key: 'pastel', dark: false, base: const Color(0xFFECE8FB),
           bgGradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF2EFFD), Color(0xFFE6E1FA)]),
           card: Colors.white, border: const Color(0xFFEEEBFA), radius: 24,
           shadow: const [BoxShadow(color: Color(0x12503CA0), blurRadius: 6, offset: Offset(0, 2))],
@@ -147,7 +158,7 @@ class DeckTheme {
         );
       case 'mini':
         return DeckTheme(
-          key: 'mini', name: 'Tối giản trắng', dark: false, base: const Color(0xFFF3F4F6),
+          key: 'mini', dark: false, base: const Color(0xFFF3F4F6),
           card: Colors.white, border: const Color(0xFFE5E7EB), radius: 10,
           track: const Color(0xFFE5E7EB), text: const Color(0xFF111318), muted: const Color(0xFF5F6673),
           accent: const Color(0xFF2F6BFF), accent2: const Color(0xFF111318), mid: const Color(0xFFB45309), hot: const Color(0xFFDC2626),
@@ -155,7 +166,7 @@ class DeckTheme {
           font: f.$1, numFont: f.$2, bar: bar,
         );
       default:
-        return dark('glass', 'Liquid glass',
+        return dark('glass',
             card: const Color(0x1CFFFFFF),
             // Sáng ở mép trên trái, nhạt ở giữa: giả mặt kính.
             cardGradient: const LinearGradient(
@@ -250,58 +261,4 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GridPainter oldDelegate) => false;
-}
-
-/// Hai góc nhấn của thẻ HUD (trên trái, dưới phải).
-class HudCorners extends CustomPainter {
-  const HudCorners(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    const l = 12.0;
-    canvas.drawPath(Path()..moveTo(0, l)..lineTo(0, 0)..lineTo(l, 0), p);
-    canvas.drawPath(
-        Path()
-          ..moveTo(size.width - l, size.height)
-          ..lineTo(size.width, size.height)
-          ..lineTo(size.width, size.height - l),
-        p);
-  }
-
-  @override
-  bool shouldRepaint(covariant HudCorners oldDelegate) => oldDelegate.color != color;
-}
-
-/// Vòng tròn (ring) hoặc cung 3/4 (arc) cho mức dùng 0..100.
-class GaugePainter extends CustomPainter {
-  const GaugePainter({required this.value, required this.color, required this.track, required this.arc});
-
-  final double value;
-  final Color color, track;
-  final bool arc;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final d = math.min(size.width, size.height);
-    final stroke = d * 0.1;
-    final rect = Rect.fromCenter(center: size.center(Offset.zero), width: d - stroke, height: d - stroke);
-    final start = arc ? math.pi * 0.75 : -math.pi / 2;
-    final sweep = arc ? math.pi * 1.5 : math.pi * 2;
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(rect, start, sweep, false, p..color = track);
-    final v = clampD(value / 100, 0, 1);
-    if (v > 0) canvas.drawArc(rect, start, sweep * v, false, p..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant GaugePainter o) => o.value != value || o.color != color || o.track != track || o.arc != arc;
 }

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../connection.dart';
-import '../deck_widgets.dart';
+import '../deck_grid.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -42,16 +42,12 @@ class _DeckScreenState extends State<DeckScreen> {
     (_) => setState(() {}),
   );
 
-  static const _weekdays = [
-    'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật',
-  ];
-
   /// Thanh trạng thái phía trên: giờ, ngày, máy tính đang nối, đổi theme, ngắt kết nối.
   Widget _header() {
     final t = widget.t;
     final conn = widget.conn;
     final now = DateTime.now();
-    final date = '${_weekdays[now.weekday - 1]}, ${two(now.day)}/${two(now.month)}';
+    final date = dateLabel(now);
     final pc = conn.machine.isEmpty ? 'Máy tính' : conn.machine;
     return SizedBox(
       height: 44,

@@ -13,7 +13,6 @@ public sealed class Sampler
     public string MediaJson { get; private set; } = "";
 
     private readonly SpotifyLink _spotify;
-    public string QueueJson => _spotify.QueueJson;
 
     public Sampler(Hub hub, MediaController media, HardwareSensors? sensors, SpotifyLink spotify)
     {
@@ -77,6 +76,24 @@ public sealed class Sampler
     public string LyricsJson => _lyrics.Json;
     private string _artKey = "";
 
+    // Vòng mỗi giây và nút bấm trên điện thoại cùng gọi PushMediaAsync: cho chạy lần lượt,
+    // kẻo cùng đổi ảnh bìa/lời bài hát hai lần.
+    private readonly SemaphoreSlim _mediaLock = new(1, 1);
+
+    /// <summary>Đọc trạng thái nhạc và phát đi (mỗi giây, và ngay sau khi điện thoại bấm nút).</summary>
+    public async Task PushMediaAsync()
+    {
+        await _mediaLock.WaitAsync();
+        try
+        {
+            await PushMediaCoreAsync();
+        }
+        finally
+        {
+            _mediaLock.Release();
+        }
+    }
+
     private async Task PushMediaCoreAsync()
     {
         var snap = await _media.GetAsync();
@@ -92,9 +109,6 @@ public sealed class Sampler
         await _hub.BroadcastAsync(MediaJson);
     }
 
-    /// <summary>Đọc lại trạng thái nhạc ngay và phát đi (gọi sau khi điện thoại bấm nút).</summary>
-    public Task PushMediaAsync() => PushMediaCoreAsync();
-
     public async Task RunAsync(CancellationToken ct)
     {
         try
@@ -108,20 +122,13 @@ public sealed class Sampler
 
         while (!ct.IsCancellationRequested)
         {
-            try
-            {
-                await Task.Delay(1000, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+            if (!await Background.PauseAsync(TimeSpan.FromSeconds(1), ct)) break;
 
             try
             {
                 StatsJson = BuildStats(_stats.Sample());
                 await _hub.BroadcastAsync(StatsJson);
-                await PushMediaCoreAsync();
+                await PushMediaAsync();
             }
             catch (Exception ex)
             {

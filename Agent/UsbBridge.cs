@@ -74,14 +74,7 @@ public sealed class UsbBridge
                 Console.WriteLine($"[USB] Lỗi khi gọi adb: {e.Message}");
             }
 
-            try
-            {
-                await Task.Delay(TimeSpan.FromSeconds(3), ct);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+            if (!await Background.PauseAsync(TimeSpan.FromSeconds(3), ct)) break;
         }
     }
 

@@ -81,7 +81,10 @@ public sealed class AudioLink
         {
             using var e = new MMDeviceEnumerator();
             // Chỉ nhận id của thiết bị phát đang hoạt động, không nhận chuỗi lạ từ điện thoại.
-            if (e.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).All(d => d.ID != id)) return;
+            var active = e.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).ToList();
+            var known = active.Any(d => d.ID == id);
+            foreach (var d in active) d.Dispose();
+            if (!known) return;
             var policy = (IPolicyConfig)new PolicyConfigClient();
             try
             {
@@ -115,18 +118,11 @@ public sealed class AudioLink
             {
                 await PushAsync();
             }
-            catch (Exception e) when (e is COMException or InvalidCastException)
+            catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException)
             {
                 // dịch vụ âm thanh Windows đang khởi động lại: thử lần sau
             }
-            try
-            {
-                await Task.Delay(2000, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+            if (!await Background.PauseAsync(TimeSpan.FromSeconds(2), ct)) break;
         }
     }
 }

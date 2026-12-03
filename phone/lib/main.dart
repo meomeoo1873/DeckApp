@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'connection.dart';
 import 'screens/connect_screen.dart';
@@ -8,6 +9,8 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Font lấy từ assets/google_fonts, không tải qua mạng (lần đầu mở không có mạng vẫn đúng font).
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   // App này dùng như màn hình phụ nằm ngang, toàn màn hình.
   await SystemChrome.setPreferredOrientations(const [
@@ -26,6 +29,9 @@ Future<void> main() async {
   }
 }
 
+// ThemeData của Material dựng một lần cho mỗi theme (ColorScheme.fromSeed khá nặng, app vẽ lại mỗi giây).
+final _material = Expando<ThemeData>();
+
 class DeckApp extends StatelessWidget {
   const DeckApp({super.key, required this.conn});
 
@@ -36,12 +42,12 @@ class DeckApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: conn,
       builder: (context, _) {
-        final t = DeckTheme.fromLook(conn.look);
+        final t = DeckTheme.forLook(conn.look);
         final brightness = t.dark ? Brightness.dark : Brightness.light;
         return MaterialApp(
           title: 'DeckApp',
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
+          theme: _material[t] ??= ThemeData(
             useMaterial3: true,
             brightness: brightness,
             colorScheme: ColorScheme.fromSeed(

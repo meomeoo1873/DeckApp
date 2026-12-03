@@ -21,7 +21,7 @@ public sealed class SpotifyLink
     private readonly AppConfig _cfg;
     private string _accessToken = "";
     private DateTime _accessExpires;
-    private string _verifier = "", _state = "";
+    private string _verifier = "", _state = "", _pendingClientId = "";
 
     public SpotifyLink(AppConfig cfg) => _cfg = cfg;
 
@@ -37,15 +37,15 @@ public sealed class SpotifyLink
     private static string B64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Bước 1: tạo link đăng nhập Spotify cho Client ID người dùng nhập trong Studio.</summary>
+    /// Client ID mới chỉ được lưu khi đăng nhập xong: bỏ dở giữa chừng thì liên kết cũ vẫn chạy.
     public string StartLogin(string clientId)
     {
-        _cfg.SpotifyClientId = clientId.Trim();
-        _cfg.Save();
+        _pendingClientId = clientId.Trim();
         _verifier = B64Url(RandomNumberGenerator.GetBytes(64));
         _state = B64Url(RandomNumberGenerator.GetBytes(16));
         var challenge = B64Url(SHA256.HashData(Encoding.ASCII.GetBytes(_verifier)));
         return "https://accounts.spotify.com/authorize?response_type=code" +
-               $"&client_id={Uri.EscapeDataString(_cfg.SpotifyClientId)}" +
+               $"&client_id={Uri.EscapeDataString(_pendingClientId)}" +
                $"&scope={Uri.EscapeDataString(Scopes)}" +
                $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}" +
                $"&code_challenge_method=S256&code_challenge={challenge}&state={_state}";
@@ -58,15 +58,22 @@ public sealed class SpotifyLink
         // state chống trang lạ tự gọi callback để gắn tài khoản Spotify khác vào máy bạn.
         if (code == null || _state.Length == 0 || state != _state) return "Link đăng nhập đã hết hạn. Bấm Liên kết lại trong Studio.";
         _state = "";
-        var json = await TokenAsync(new()
+        try
         {
-            ["grant_type"] = "authorization_code",
-            ["code"] = code,
-            ["redirect_uri"] = RedirectUri,
-            ["client_id"] = _cfg.SpotifyClientId,
-            ["code_verifier"] = _verifier,
-        });
-        if (json == null) return "Không đổi được mã đăng nhập: " + Error;
+            var json = await TokenAsync(new()
+            {
+                ["grant_type"] = "authorization_code",
+                ["code"] = code,
+                ["redirect_uri"] = RedirectUri,
+                ["client_id"] = _pendingClientId,
+                ["code_verifier"] = _verifier,
+            }, _pendingClientId);
+            if (json == null) return "Không đổi được mã đăng nhập: " + Error;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return "Không nói chuyện được với Spotify (mạng?): " + e.Message;
+        }
         Error = "";
         return "Đã liên kết Spotify. Bạn có thể đóng tab này.";
     }
@@ -81,25 +88,25 @@ public sealed class SpotifyLink
         Error = "";
     }
 
-    private async Task<JsonElement?> TokenAsync(Dictionary<string, string> form)
+    /// <summary>Đổi mã/gia hạn. newClientId: lúc đăng nhập mới, lưu Client ID cùng refresh token; null khi gia hạn.</summary>
+    private async Task<JsonElement?> TokenAsync(Dictionary<string, string> form, string? newClientId = null)
     {
         using var r = await Http.PostAsync("https://accounts.spotify.com/api/token", new FormUrlEncodedContent(form));
         var body = await r.Content.ReadAsStringAsync();
         if (!r.IsSuccessStatusCode)
         {
             Error = $"Spotify từ chối ({(int)r.StatusCode}): {body}";
-            if (body.Contains("invalid_grant")) Unlink(); // refresh token hết hạn/bị thu hồi: phải đăng nhập lại
+            // Refresh token hết hạn/bị thu hồi: phải đăng nhập lại. Lúc đăng nhập mới thất bại thì giữ liên kết cũ.
+            if (newClientId == null && body.Contains("invalid_grant")) Unlink();
             return null;
         }
         var j = JsonDocument.Parse(body).RootElement;
         _accessToken = j.GetProperty("access_token").GetString()!;
         _accessExpires = DateTime.UtcNow.AddSeconds(j.GetProperty("expires_in").GetInt32() - 60);
         // Spotify có lúc không trả refresh token mới: khi đó giữ cái cũ.
-        if (j.TryGetProperty("refresh_token", out var rt) && rt.GetString() is { Length: > 0 } newRt)
-        {
-            _cfg.SpotifyRefreshToken = newRt;
-            _cfg.Save();
-        }
+        if (newClientId != null) _cfg.SpotifyClientId = newClientId;
+        if (j.TryGetProperty("refresh_token", out var rt) && rt.GetString() is { Length: > 0 } newRt) _cfg.SpotifyRefreshToken = newRt;
+        if (newClientId != null || rt.ValueKind == JsonValueKind.String) _cfg.Save();
         return j;
     }
 
@@ -130,13 +137,20 @@ public sealed class SpotifyLink
         }
     }
 
+    /// <summary>Gọi Web API với access token hiện tại; 401 thì bỏ token để lần sau gia hạn.</summary>
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path)
+    {
+        using var req = new HttpRequestMessage(method, "https://api.spotify.com/v1/" + path);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
+        var r = await Http.SendAsync(req);
+        if (r.StatusCode == HttpStatusCode.Unauthorized) _accessToken = "";
+        return r;
+    }
+
     private async Task<JsonElement?> GetAsync(string path)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.spotify.com/v1/" + path);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-        using var r = await Http.SendAsync(req);
+        using var r = await SendAsync(HttpMethod.Get, path);
         if (r.StatusCode == HttpStatusCode.NoContent) return null; // không có thiết bị nào đang phát
-        if (r.StatusCode == HttpStatusCode.Unauthorized) _accessToken = "";
         if (!r.IsSuccessStatusCode)
         {
             Error = $"Spotify API {(int)r.StatusCode} ở {path}";
@@ -195,14 +209,7 @@ public sealed class SpotifyLink
             {
                 Error = "Lỗi khi hỏi Spotify: " + e.Message; // mất mạng: thử lại lần sau
             }
-            try
-            {
-                await Task.Delay(3000, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+            if (!await Background.PauseAsync(TimeSpan.FromSeconds(3), ct)) break;
         }
     }
 
@@ -236,9 +243,7 @@ public sealed class SpotifyLink
         if (n == 0) return false; // bài đã phát hoặc không còn trong hàng chờ: bỏ qua lệnh
         for (var i = 0; i < n; i++)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.spotify.com/v1/me/player/next");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-            using var r = await Http.SendAsync(req);
+            using var r = await SendAsync(HttpMethod.Post, "me/player/next");
             if (!r.IsSuccessStatusCode)
             {
                 Error = $"Không chuyển được bài ({(int)r.StatusCode}). Chỉ tài khoản Premium mới điều khiển được.";
@@ -252,10 +257,7 @@ public sealed class SpotifyLink
     public async Task SetVolumeAsync(int volume)
     {
         if (!await EnsureTokenAsync()) return;
-        using var req = new HttpRequestMessage(HttpMethod.Put,
-            $"https://api.spotify.com/v1/me/player/volume?volume_percent={Math.Clamp(volume, 0, 100)}");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-        using var r = await Http.SendAsync(req);
+        using var r = await SendAsync(HttpMethod.Put, $"me/player/volume?volume_percent={Math.Clamp(volume, 0, 100)}");
         if (r.IsSuccessStatusCode) Volume = Math.Clamp(volume, 0, 100);
         else Error = $"Không đổi được âm lượng Spotify ({(int)r.StatusCode}). Chỉ tài khoản Premium mới đổi được.";
     }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'connection.dart';
-import 'deck_widgets.dart';
+import 'deck_parts.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -219,9 +219,9 @@ class DiscordServersWidget extends StatelessWidget {
         builder: (ctx) => AlertDialog(
           title: Text(
             'Chuyển sang ${ch.name}?',
-            style: t.ts(18, w: FontWeight.w700, color: Colors.black87),
+            style: t.ts(18, w: FontWeight.w700),
           ),
-          content: Text('Bạn sẽ rời ${d.voiceName}.', style: t.ts(14, color: Colors.black87)),
+          content: Text('Bạn sẽ rời ${d.voiceName}.', style: t.ts(14)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Thôi')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Chuyển')),

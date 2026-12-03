@@ -168,14 +168,7 @@ public sealed class ObsLink
                 ws.Dispose();
             }
             if (Status == "ready") await SetStatusAsync(Process.GetProcessesByName("obs64").Length > 0 ? "disabled" : "off");
-            try
-            {
-                await Task.Delay(3000, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+            if (!await Background.PauseAsync(TimeSpan.FromSeconds(3), ct)) break;
         }
     }
 

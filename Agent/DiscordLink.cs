@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using System.IO.Pipes;
 using System.Text.Json;
+using static DeckAgent.DiscordIpc;
 
 namespace DeckAgent;
 
@@ -21,11 +21,6 @@ public sealed class DiscordLink
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    private sealed class DiscordError(int code, string message) : Exception(message)
-    {
-        public int Code { get; } = code;
-    }
-
     private sealed class NoDiscordException() : Exception("Discord chưa mở trên máy tính.");
 
     private record Member(string Id, string Name, bool Mute, bool Deaf, string? Avatar);
@@ -33,13 +28,11 @@ public sealed class DiscordLink
     private readonly AppConfig _cfg;
     private readonly Hub _hub;
     private readonly object _lock = new();
-    private readonly SemaphoreSlim _write = new(1, 1);
     private readonly SemaphoreSlim _events = new(1, 1);
     private readonly SemaphoreSlim _wake = new(0);
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pending = new();
     private readonly ConcurrentDictionary<string, (string GuildId, string Name)> _channelInfo = new();
     private readonly ConcurrentDictionary<string, string> _icons = new(); // id server → link icon ("" = không có)
-    private NamedPipeClientStream? _pipe;
+    private DiscordIpc? _ipc; // phiên đang mở (null: chưa nối được)
     private CancellationTokenSource? _conn;
 
     // Trạng thái gửi cho điện thoại (đọc/ghi trong _lock).
@@ -66,117 +59,9 @@ public sealed class DiscordLink
     /// <summary>Tin {"type":"discord",...} gần nhất (gửi ngay cho điện thoại mới kết nối).</summary>
     public string Json { get; private set; } = "";
 
-    // ---------- Khung tin: 4 byte mã lệnh + 4 byte độ dài (little-endian) + JSON ----------
-
-    private static byte[] Frame(int op, object payload)
-    {
-        var body = JsonSerializer.SerializeToUtf8Bytes(payload);
-        var buf = new byte[8 + body.Length];
-        BitConverter.TryWriteBytes(buf.AsSpan(0, 4), op);
-        BitConverter.TryWriteBytes(buf.AsSpan(4, 4), body.Length);
-        body.CopyTo(buf, 8);
-        return buf;
-    }
-
-    private static async Task<(int Op, JsonElement Body)> ReadFrameAsync(Stream s, CancellationToken ct)
-    {
-        var head = new byte[8];
-        await s.ReadExactlyAsync(head, ct);
-        int op = BitConverter.ToInt32(head, 0), len = BitConverter.ToInt32(head, 4);
-        if (len is < 0 or > 8 * 1024 * 1024) throw new IOException("Discord gửi khung tin lỗi.");
-        var body = new byte[len];
-        await s.ReadExactlyAsync(body, ct);
-        return (op, JsonDocument.Parse(body).RootElement.Clone());
-    }
-
-    [System.Diagnostics.Conditional("DEBUG")]
-    public static void SelfTest()
-    {
-        var ms = new MemoryStream(Frame(1, new { cmd = "X", nonce = "n1" }));
-        var (op, body) = ReadFrameAsync(ms, default).GetAwaiter().GetResult();
-        System.Diagnostics.Debug.Assert(op == 1 && body.GetProperty("nonce").GetString() == "n1", "khung tin Discord đọc sai");
-        System.Diagnostics.Debug.Assert(Frame(0, new { }).Length == 10 && Frame(0, new { })[4] == 2, "độ dài khung tin sai");
-    }
-
-    private async Task WriteAsync(int op, object payload, CancellationToken ct)
-    {
-        var buf = Frame(op, payload);
-        await _write.WaitAsync(ct);
-        try
-        {
-            await _pipe!.WriteAsync(buf, ct);
-            await _pipe.FlushAsync(ct);
-        }
-        finally
-        {
-            _write.Release();
-        }
-    }
-
-    /// <summary>Gửi một lệnh và chờ Discord trả lời đúng lệnh đó (khớp bằng nonce).</summary>
-    private async Task<JsonElement> CmdAsync(string cmd, object? args, CancellationToken ct, string? evt = null, int timeoutMs = 8000)
-    {
-        var nonce = Guid.NewGuid().ToString();
-        var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pending[nonce] = tcs;
-        try
-        {
-            var payload = new Dictionary<string, object?> { ["cmd"] = cmd, ["args"] = args ?? new { }, ["nonce"] = nonce };
-            if (evt != null) payload["evt"] = evt;
-            await WriteAsync(1, payload, ct);
-            var reply = await tcs.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs), ct);
-            var data = reply.TryGetProperty("data", out var d) ? d : default;
-            if (reply.TryGetProperty("evt", out var e) && e.GetString() == "ERROR")
-            {
-                throw new DiscordError(
-                    data.ValueKind == JsonValueKind.Object && data.TryGetProperty("code", out var c) ? c.GetInt32() : 0,
-                    data.ValueKind == JsonValueKind.Object && data.TryGetProperty("message", out var m) ? m.GetString() ?? cmd : cmd);
-            }
-            return data;
-        }
-        finally
-        {
-            _pending.TryRemove(nonce, out _);
-        }
-    }
-
-    private async Task ReadLoopAsync(CancellationToken ct)
-    {
-        try
-        {
-            while (true)
-            {
-                var (op, body) = await ReadFrameAsync(_pipe!, ct);
-                if (op == 2) throw new IOException("Discord đóng kết nối: " + Str(body, "message"));
-                if (op == 3)
-                {
-                    await WriteAsync(4, body, ct); // PING → PONG
-                    continue;
-                }
-                if (op != 1) continue;
-                if (Str(body, "nonce") is { } n && _pending.TryGetValue(n, out var tcs))
-                {
-                    tcs.TrySetResult(body);
-                    continue;
-                }
-                if (Str(body, "cmd") == "DISPATCH" && Str(body, "evt") is { } evt && body.TryGetProperty("data", out var data))
-                {
-                    // Không xử lý ngay trong vòng đọc: xử lý sự kiện có thể gửi lệnh và chờ trả lời từ chính vòng này.
-                    _ = OnEventAsync(evt, data, ct);
-                }
-            }
-        }
-        finally
-        {
-            foreach (var p in _pending.Values) p.TrySetException(new IOException("Mất kết nối với Discord."));
-        }
-    }
-
-    private static string? Str(JsonElement e, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-    private static bool Bool(JsonElement e, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    /// <summary>Gửi lệnh trong phiên đang mở; mất kết nối thì báo lỗi IOException như khi Discord tắt giữa chừng.</summary>
+    private Task<JsonElement> CmdAsync(string cmd, object? args, CancellationToken ct, string? evt = null, int timeoutMs = 8000) =>
+        (_ipc ?? throw new IOException("Mất kết nối với Discord.")).CmdAsync(cmd, args, ct, evt, timeoutMs);
 
     // ---------- Đăng nhập ----------
 
@@ -454,33 +339,16 @@ public sealed class DiscordLink
 
     // ---------- Vòng kết nối ----------
 
-    private async Task<NamedPipeClientStream?> OpenPipeAsync(CancellationToken ct)
-    {
-        for (var i = 0; i < 10; i++)
-        {
-            var p = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
-            try
-            {
-                await p.ConnectAsync(300, ct);
-                return p;
-            }
-            catch (Exception e) when (e is TimeoutException or IOException)
-            {
-                p.Dispose();
-            }
-        }
-        return null;
-    }
-
     private async Task SessionAsync(CancellationToken ct)
     {
         SetStatus("connecting", "");
-        _pipe = await OpenPipeAsync(ct) ?? throw new NoDiscordException();
-        await WriteAsync(0, new { v = 1, client_id = _cfg.DiscordClientId }, ct);
-        var (op, ready) = await ReadFrameAsync(_pipe, ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
+        var ipc = _ipc = await DiscordIpc.OpenAsync(ct) ?? throw new NoDiscordException();
+        await ipc.WriteAsync(0, new { v = 1, client_id = _cfg.DiscordClientId }, ct);
+        var (op, ready) = await ipc.ReadFrameAsync(ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
         if (op == 2) throw new IOException("Discord không nhận app (kiểm tra Client ID): " + Str(ready, "message"));
 
-        var loop = ReadLoopAsync(ct);
+        // Không xử lý sự kiện ngay trong vòng đọc: xử lý có thể gửi lệnh và chờ trả lời từ chính vòng này.
+        var loop = ipc.ReadLoopAsync((evt, data) => _ = OnEventAsync(evt, data, ct), ct);
         await AuthAsync(ct);
         foreach (var evt in new[] { "VOICE_SETTINGS_UPDATE", "VOICE_CHANNEL_SELECT", "NOTIFICATION_CREATE" })
             await CmdAsync("SUBSCRIBE", new { }, ct, evt);
@@ -542,8 +410,8 @@ public sealed class DiscordLink
                 finally
                 {
                     _conn = null;
-                    _pipe?.Dispose();
-                    _pipe = null;
+                    _ipc?.Dispose();
+                    _ipc = null;
                     lock (_lock)
                     {
                         _voiceId = null;
@@ -610,6 +478,15 @@ public sealed class DiscordLink
         var ct = _conn?.Token ?? CancellationToken.None;
         if (Status != "ready") return;
         var value = Str(root, "value");
+        // Lần lượt với sự kiện từ Discord: cả hai cùng đọc lại kênh thoại thì không đăng ký sự kiện kênh hai lần.
+        try
+        {
+            await _events.WaitAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         try
         {
             switch (id)
@@ -653,6 +530,10 @@ public sealed class DiscordLink
         catch (Exception e) when (e is DiscordError or IOException or TimeoutException)
         {
             Error = e.Message;
+        }
+        finally
+        {
+            _events.Release();
         }
         Push();
     }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'connection.dart';
-import 'deck_widgets.dart';
+import 'deck_grid.dart';
 import 'models.dart';
 import 'util.dart';
 import 'theme.dart';
@@ -66,12 +66,12 @@ class KeyWidget extends StatelessWidget {
     final id = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text('Phát âm thanh ra', style: t.ts(18, w: FontWeight.w700, color: Colors.black87)),
+        title: Text('Phát âm thanh ra', style: t.ts(18, w: FontWeight.w700)),
         children: [
           if (conn.outputs.isEmpty)
             Padding(
               padding: const EdgeInsets.all(20),
-              child: Text('Không thấy loa / tai nghe nào.', style: t.ts(14, color: Colors.black87)),
+              child: Text('Không thấy loa / tai nghe nào.', style: t.ts(14)),
             ),
           for (final (id, name, def) in conn.outputs)
             SimpleDialogOption(
@@ -79,9 +79,9 @@ class KeyWidget extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Row(children: [
                 Icon(def ? Icons.check_circle_rounded : Icons.circle_outlined,
-                    color: def ? Colors.green.shade700 : Colors.black45),
+                    color: def ? t.ok : t.muted),
                 const SizedBox(width: 14),
-                Expanded(child: Text(name, style: t.ts(15, w: def ? FontWeight.w700 : FontWeight.w400, color: Colors.black87))),
+                Expanded(child: Text(name, style: t.ts(15, w: def ? FontWeight.w700 : FontWeight.w400))),
               ]),
             ),
         ],
@@ -92,7 +92,7 @@ class KeyWidget extends StatelessWidget {
 
   void _openFolder(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => KeyFolderScreen(conn: conn, t: t, name: target),
+      builder: (_) => KeyFolderScreen(conn: conn, name: target),
     ));
   }
 
@@ -245,82 +245,11 @@ class KeyWidget extends StatelessWidget {
   }
 }
 
-/// Thanh đang phát gọn: ảnh bìa, tên bài, tiến độ, ba nút.
-class NowPlayingWidget extends StatelessWidget {
-  const NowPlayingWidget({super.key, required this.t, required this.conn});
-
-  final DeckTheme t;
-  final Connection conn;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = conn.media, art = conn.currentArt, on = m.available;
-    final progress = m.dur > 0 ? (conn.livePos / m.dur).clamp(0.0, 1.0) : 0.0;
-    return DeckCard(
-      t: t,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Row(
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: art != null
-                  ? Image.memory(art, fit: BoxFit.cover, gaplessPlayback: true)
-                  : ColoredBox(color: t.track, child: Icon(Icons.music_note_rounded, color: t.muted)),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(on ? m.title : 'Không có nhạc đang phát',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: t.ts(15, w: FontWeight.w700)),
-                if (on)
-                  Text([m.artist, m.app].where((s) => s.isNotEmpty).join(' · '),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: t.ts(12, color: t.muted)),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                      value: progress, minHeight: 3, color: t.accent, backgroundColor: t.track),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Bài trước',
-            onPressed: on ? () => conn.sendAction('media.prev') : null,
-            color: t.text,
-            icon: const Icon(Icons.skip_previous_rounded),
-          ),
-          IconButton.filled(
-            tooltip: m.playing ? 'Tạm dừng' : 'Phát',
-            onPressed: on ? () => conn.sendAction('media.playpause') : null,
-            style: IconButton.styleFrom(backgroundColor: t.accent, foregroundColor: t.onAccent),
-            icon: Icon(m.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-          ),
-          IconButton(
-            tooltip: 'Bài sau',
-            onPressed: on ? () => conn.sendAction('media.next') : null,
-            color: t.text,
-            icon: const Icon(Icons.skip_next_rounded),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Trang con mở từ phím "thư mục phím": lưới phím của trang đó, nút quay lại ở trên.
 class KeyFolderScreen extends StatelessWidget {
-  const KeyFolderScreen({super.key, required this.conn, required this.t, required this.name});
+  const KeyFolderScreen({super.key, required this.conn, required this.name});
 
   final Connection conn;
-  final DeckTheme t;
   final String name;
 
   @override
@@ -329,6 +258,13 @@ class KeyFolderScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: conn,
       builder: (context, _) {
+        // Hết phiên (sai mã khi nối lại, bấm ngắt): đóng trang con để màn hình nhập mã hiện ra.
+        if (!conn.inSession) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+          });
+        }
+        final t = DeckTheme.forLook(conn.look); // đổi giao diện trong Studio thì trang con đổi theo
         final pages = conn.layout?.pages ?? const <PageSpec>[];
         final page = pages.where((p) => p.name == name && p.hidden).firstOrNull ??
             pages.where((p) => p.name == name).firstOrNull;

@@ -145,22 +145,19 @@ public sealed class DeckServer
 
             _fails.TryRemove(ip, out _);
 
-            // 2) Gửi trạng thái ban đầu rồi mới đưa vào danh sách phát tin
+            // 2) Chào và gửi layout, rồi vào danh sách phát tin TRƯỚC khi gửi ảnh chụp trạng thái:
+            // Discord/OBS/âm thanh chỉ phát khi đổi, đổi đúng lúc đang gửi thì điện thoại vẫn nhận được.
             await client.SendAsync(JsonSerializer.Serialize(new { type = "welcome", name = Environment.MachineName }));
             await client.SendAsync(_layout.Message());
-            if (_sampler.StatsJson != "") await client.SendAsync(_sampler.StatsJson);
-            if (_sampler.ArtJson != "") await client.SendAsync(_sampler.ArtJson);
-            if (_sampler.LyricsJson != "") await client.SendAsync(_sampler.LyricsJson);
-            if (_sampler.QueueJson != "") await client.SendAsync(_sampler.QueueJson);
-            if (_sampler.MediaJson != "") await client.SendAsync(_sampler.MediaJson);
-            if (_discord.Json != "") await client.SendAsync(_discord.Json);
-            if (_audio.Json != "") await client.SendAsync(_audio.Json);
-            if (_obs.Json != "") await client.SendAsync(_obs.Json);
-            await client.SendAsync(await _keys.IconsJsonAsync());
-
             client.Authed = true;
             _hub.Add(client);
             announced = true;
+            string[] snapshot = [_sampler.StatsJson, _sampler.ArtJson, _sampler.LyricsJson, _spotify.QueueJson, _sampler.MediaJson,
+                _discord.Json, _audio.Json, _obs.Json, await _keys.IconsJsonAsync()];
+            foreach (var json in snapshot)
+            {
+                if (json != "") await client.SendAsync(json);
+            }
             Console.WriteLine($"[+] Điện thoại đã kết nối: {ip}");
 
             // 3) Nhận lệnh từ điện thoại

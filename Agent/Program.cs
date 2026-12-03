@@ -4,14 +4,13 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using DeckAgent;
-using Microsoft.Extensions.Logging;
 
 Console.OutputEncoding = Encoding.UTF8;
 
 // Tự kiểm tra (chỉ chạy ở bản Debug; sai thì dừng ngay với thông báo).
 Lyrics.SelfTest();
 SpotifyLink.SelfTest();
-DiscordLink.SelfTest();
+DiscordIpc.SelfTest();
 KeyActions.SelfTest();
 ObsLink.SelfTest();
 
@@ -45,7 +44,8 @@ var server = new DeckServer(cfg, hub, layout, sampler, media, spotify, discord, 
 layout.Changed = async () => await hub.BroadcastAsync(await keys.IconsJsonAsync());
 var usb = new UsbBridge();
 
-var builder = WebApplication.CreateBuilder(args);
+// Tìm wwwroot cạnh file .exe, không theo thư mục hiện tại: chạy từ shortcut hay bản cài đặt vẫn mở được Studio.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.ConfigureKestrel(o => o.ListenAnyIP(DeckServer.Port));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
@@ -156,13 +156,13 @@ app.MapGet("/spotify/callback", async (string? code, string? state, string? erro
 });
 
 layout.Watch(hub);
-_ = sampler.RunAsync(app.Lifetime.ApplicationStopping);
-_ = usb.RunAsync(app.Lifetime.ApplicationStopping);
-_ = spotify.RunAsync(hub, app.Lifetime.ApplicationStopping);
-_ = discord.RunAsync(app.Lifetime.ApplicationStopping);
-_ = audio.RunAsync(app.Lifetime.ApplicationStopping);
-_ = obs.RunAsync(app.Lifetime.ApplicationStopping);
-
+var stopping = app.Lifetime.ApplicationStopping;
+Background.Run("Thông số", sampler.RunAsync, stopping);
+Background.Run("USB", usb.RunAsync, stopping);
+Background.Run("Spotify", ct => spotify.RunAsync(hub, ct), stopping);
+Background.Run("Discord", discord.RunAsync, stopping);
+Background.Run("Âm thanh", audio.RunAsync, stopping);
+Background.Run("OBS", obs.RunAsync, stopping);
 PrintBanner();
 app.Run();
 return 0;

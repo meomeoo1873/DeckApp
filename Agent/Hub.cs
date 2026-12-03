@@ -72,8 +72,6 @@ public sealed class Hub
 {
     private readonly ConcurrentDictionary<Client, byte> _clients = new();
 
-    public int Count => _clients.Count;
-
     /// <summary>Địa chỉ các điện thoại đã ghép đôi (cho Studio hiển thị).</summary>
     public List<string> Remotes => _clients.Keys.Where(c => c.Authed).Select(c => c.Remote).ToList();
 

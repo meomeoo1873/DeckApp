@@ -62,6 +62,7 @@ class Connection extends ChangeNotifier {
   WebSocketChannel? _ch;
   StreamSubscription<dynamic>? _sub;
   Timer? _retry;
+  Timer? _watchdog;
   bool _wantConnected = false;
   bool _everAuthed = false;
 
@@ -110,6 +111,7 @@ class Connection extends ChangeNotifier {
     _everAuthed = false;
     error = null;
     _retry?.cancel();
+    _clearData();
     _open();
   }
 
@@ -118,6 +120,7 @@ class Connection extends ChangeNotifier {
     _everAuthed = false;
     autoConnect = false;
     _retry?.cancel();
+    _watchdog?.cancel();
     _sub?.cancel();
     _sub = null;
     final ch = _ch;
@@ -128,7 +131,7 @@ class Connection extends ChangeNotifier {
       } catch (_) {}
     }
     status = ConnStatus.disconnected;
-    layout = null;
+    _clearData();
     notifyListeners();
     _savePrefs();
   }
@@ -163,7 +166,7 @@ class Connection extends ChangeNotifier {
         ? 'Chưa thấy máy tính qua cáp. Kiểm tra cáp, Gỡ lỗi USB và DeckAgent trên máy tính.'
         : 'Không kết nối được tới $ip. Kiểm tra cùng Wi-Fi, firewall và địa chỉ IP.';
 
-    ch.ready.then((_) {
+    ch.ready.timeout(const Duration(seconds: 5)).then((_) {
       if (identical(ch, _ch)) {
         ch.sink.add(jsonEncode({'type': 'hello', 'code': code}));
       }
@@ -172,7 +175,10 @@ class Connection extends ChangeNotifier {
     });
 
     _sub = ch.stream.listen(
-      _onMessage,
+      (raw) {
+        _kick(ch);
+        _onMessage(raw);
+      },
       onError: (Object e) =>
           _closed(ch, _everAuthed ? 'Mất kết nối với máy tính' : failMsg),
       onDone: () => _closed(ch, null),
@@ -180,11 +186,21 @@ class Connection extends ChangeNotifier {
     );
   }
 
+  /// Agent gửi thông số mỗi giây. Im lặng quá 6 giây (Wi-Fi rớt mà điện thoại chưa biết) thì coi như mất kết nối.
+  void _kick(WebSocketChannel ch) {
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 6), () => _closed(ch, 'Mất kết nối với máy tính'));
+  }
+
   void _closed(WebSocketChannel ch, String? msg) {
     if (!identical(ch, _ch)) return; // kênh cũ, bỏ qua
+    _watchdog?.cancel();
     _sub?.cancel();
     _sub = null;
     _ch = null;
+    try {
+      ch.sink.close();
+    } catch (_) {}
 
     if (_everAuthed && _wantConnected) {
       // Đang dùng mà bị rớt: tự thử lại sau 2 giây.
@@ -238,6 +254,7 @@ class Connection extends ChangeNotifier {
         _wantConnected = false;
         _everAuthed = false;
         _retry?.cancel();
+        _watchdog?.cancel();
         _sub?.cancel();
         _sub = null;
         final bad = _ch;
@@ -246,7 +263,7 @@ class Connection extends ChangeNotifier {
           bad?.sink.close();
         } catch (_) {}
         status = ConnStatus.disconnected;
-        layout = null;
+        _clearData();
         break;
 
       case 'layout':
@@ -316,8 +333,30 @@ class Connection extends ChangeNotifier {
           art = null;
         }
         break;
+
+      default:
+        return; // loại tin lạ (agent mới hơn app): không vẽ lại
     }
     notifyListeners();
+  }
+
+  /// Ngắt hẳn hoặc nối máy khác: bỏ dữ liệu cũ để không hiện thông số, bài hát, icon của phiên trước.
+  void _clearData() {
+    layout = null;
+    stats = const Stats();
+    media = const MediaInfo();
+    lyrics = const LyricsInfo();
+    queue = const QueueInfo();
+    discord = const DiscordInfo();
+    obs = const ObsInfo();
+    pcMuted = false;
+    outputs = const [];
+    keyIcons = const {};
+    art = null;
+    artKey = '';
+    cpuHistory.clear();
+    netHistory.clear();
+    gpuHistory.clear();
   }
 
   void _push(List<double> list, double v) {
@@ -338,6 +377,7 @@ class Connection extends ChangeNotifier {
   @override
   void dispose() {
     _retry?.cancel();
+    _watchdog?.cancel();
     _sub?.cancel();
     _ch?.sink.close();
     super.dispose();
