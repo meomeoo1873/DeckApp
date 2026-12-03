@@ -29,7 +29,10 @@
     temps: { name: 'Nhiệt độ', type: 'widget', icon: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z', def: [4, 3], min: [2, 2], ready: true },
     nowplaying: { name: 'Thanh đang phát', type: 'widget', icon: 'M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', def: [8, 2], min: [4, 1], ready: false },
     playlist: { name: 'Danh sách bài', type: 'widget', icon: 'M3 6h12M3 12h12M3 18h8M17 18V9l4-1', def: [4, 6], min: [3, 3], ready: true },
-    lyrics: { name: 'Lời bài hát', type: 'widget', icon: 'M4 6h16M4 10h10M4 14h16M4 18h8', def: [4, 6], min: [3, 2], ready: true }
+    lyrics: { name: 'Lời bài hát', type: 'widget', icon: 'M4 6h16M4 10h10M4 14h16M4 18h8', def: [4, 6], min: [3, 2], ready: true },
+    'discord.voice': { name: 'Discord: kênh thoại', type: 'widget', icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', def: [3, 6], min: [3, 3], ready: true },
+    'discord.servers': { name: 'Discord: server và kênh', type: 'widget', icon: 'M4 4h6v6H4zM4 14h6v6H4zM14 6h7M14 12h7M14 18h5', def: [5, 6], min: [4, 3], ready: true },
+    'discord.notes': { name: 'Discord: thông báo', type: 'widget', icon: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0', def: [4, 6], min: [3, 3], ready: true }
   };
   const UNKNOWN = { name: 'Không rõ', type: 'widget', icon: 'M12 17h.01M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3', def: [2, 2], min: [1, 1], ready: false };
   const cat = (kind) => CATALOG[kind] || Object.assign({}, UNKNOWN, { name: kind });
@@ -261,7 +264,9 @@
       cpu: ['31%', 'Tải CPU'], gpu: ['58°C', 'Tải 42%'], temps: ['52° · 58°', 'CPU · GPU'],
       ram: ['12.8 GB', 'trên 32 GB'], disks: ['C: 63%', 'D: 81% · E: 47%'], net: ['51.2 Mbps', 'Lên 3.8 Mbps'],
       nowplaying: ['Bài đang phát', 'Nghệ sĩ · Spotify'], media: ['Bài đang phát', 'Nút điều khiển nhạc'],
-      playlist: ['Danh sách bài', 'Cần Spotify'], lyrics: ['Lời bài hát', 'Theo thời gian']
+      playlist: ['Danh sách bài', 'Cần Spotify'], lyrics: ['Lời bài hát', 'Theo thời gian'],
+      'discord.voice': ['Kênh thoại', 'Mic · Tai nghe · Rời'], 'discord.servers': ['Server', 'Bấm kênh để vào'],
+      'discord.notes': ['Thông báo', 'Theo từng server']
     })[kind] || ['', ''];
   }
 
@@ -458,6 +463,36 @@
       '<button type="button" class="btn primary" data-sp="link">Liên kết Spotify</button></div>' + err;
   }
 
+  // Discord: hướng dẫn tạo app riêng, nhập Client ID + Client Secret; agent tự nói chuyện với app Discord trên máy.
+  function discordHtml(d) {
+    const p = (t) => `<p class="muted small" style="margin:0;line-height:1.6">${t}</p>`;
+    if (!d) return '';
+    const err = d.error ? `<p class="small" style="margin:0;color:var(--danger)">${esc(d.error)}</p>` : '';
+    const state = {
+      ready: ['ok', 'Đã kết nối với Discord. Điện thoại điều khiển được mic, kênh thoại và xem thông báo.'],
+      authorizing: ['', 'Mở app Discord trên máy tính: đang có hộp hỏi cho phép DeckApp. Bấm <b>Authorize</b>.'],
+      connecting: ['', 'Đang kết nối với Discord…'],
+      no_discord: ['', 'Discord chưa mở trên máy tính. Mở Discord là DeckApp tự kết nối.'],
+      error: ['danger', 'Chưa kết nối được.']
+    }[d.status];
+    if (d.status !== 'need_setup' && state) {
+      return `<p style="margin:0;font-size:13px${state[0] ? ';color:var(--' + state[0] + ')' : ''}">${state[1]}</p>` + err +
+        '<div style="display:flex;gap:8px"><button type="button" class="btn" data-dc="reconnect">Kết nối lại</button>' +
+        '<button type="button" class="btn danger" data-dc="unlink">Gỡ liên kết</button></div>';
+    }
+    return p('Để bật/tắt mic, vào kênh thoại nhanh và xem thông báo theo từng server. DeckApp nói chuyện với app Discord đang mở trên máy này (không dùng mật khẩu hay token tài khoản). Làm một lần:') +
+      p('1. Mở <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a>, đăng nhập đúng tài khoản Discord bạn dùng trên máy, bấm <b>New Application</b>, đặt tên (ví dụ DeckApp).') +
+      p('2. Mục <b>OAuth2</b> › Redirects › Add Redirect, dán địa chỉ này rồi bấm Save Changes:') +
+      `<div style="display:flex;gap:8px;align-items:center"><code class="input" style="display:flex;align-items:center;flex:1">${esc(d.redirectUri)}</code>` +
+      `<button type="button" class="btn" data-copy="${esc(d.redirectUri)}">Chép</button></div>` +
+      p('3. Cũng ở mục OAuth2: chép <b>Client ID</b>; bấm <b>Reset Secret</b> rồi chép <b>Client Secret</b>. Dán cả hai vào dưới, bấm Kết nối. Discord sẽ hỏi cho phép, bấm Authorize.') +
+      `<label for="dc-id" class="sr-only">Client ID</label><input id="dc-id" class="input" placeholder="Client ID (dãy số)" value="${esc(d.clientId || '')}" autocomplete="off" spellcheck="false">` +
+      '<div style="display:flex;gap:8px;align-items:center"><label for="dc-secret" class="sr-only">Client Secret</label>' +
+      '<input id="dc-secret" class="input" type="password" style="flex:1" placeholder="Client Secret" autocomplete="off" spellcheck="false">' +
+      '<button type="button" class="btn primary" data-dc="setup">Kết nối Discord</button></div>' +
+      p('Client Secret chỉ lưu trong máy này (config.json), chỉ gửi cho Discord. Đừng chia sẻ file đó.') + err;
+  }
+
   // Kết nối qua cáp đi vào 127.0.0.1 của máy tính.
   const phoneLabel = (ip) => (/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(ip) ? 'qua cáp USB' : ip);
 
@@ -474,6 +509,7 @@
       '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
       '<div class="panel" id="cpu-temp"><h2>Nhiệt độ CPU</h2>' + cpuTempHtml(s.cpuTemp) + '</div>' +
       '<div class="panel"><h2>Spotify</h2>' + spotifyHtml(s.spotify) + '</div>' +
+      '<div class="panel"><h2>Discord</h2>' + discordHtml(s.discord) + '</div>' +
       `<p class="muted small" style="margin:0">File layout: ${esc(s.layoutPath)}</p>`);
   }
 
@@ -536,6 +572,23 @@
           const r = await (await api('POST', '/spotify/start', JSON.stringify({ clientId }))).json();
           window.open(r.url, '_blank', 'noopener');
           toast('Đăng nhập Spotify trong tab mới, bấm Đồng ý');
+        }
+        pollStatus();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
+    const dc = e.target.closest('[data-dc]');
+    if (dc) {
+      try {
+        const act = dc.dataset.dc;
+        if (act === 'setup') {
+          await api('POST', '/discord/setup', JSON.stringify({ clientId: $('dc-id').value.trim(), clientSecret: $('dc-secret').value.trim() }));
+          toast('Mở Discord và bấm Authorize trong hộp hỏi');
+        } else {
+          await api('POST', '/discord/' + act);
+          toast(act === 'unlink' ? 'Đã gỡ liên kết Discord' : 'Đang kết nối lại');
         }
         pollStatus();
       } catch (err) {

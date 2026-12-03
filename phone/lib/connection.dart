@@ -22,6 +22,7 @@ class Connection extends ChangeNotifier {
   MediaInfo media = const MediaInfo();
   LyricsInfo lyrics = const LyricsInfo();
   QueueInfo queue = const QueueInfo();
+  DiscordInfo discord = const DiscordInfo();
   DateTime mediaAt = DateTime.now(); // lúc nhận tin media, để tính vị trí giữa hai lần cập nhật
 
   /// Vị trí bài hát lúc này: máy tính chỉ gửi mỗi giây, nên cộng thêm thời gian đã trôi khi đang phát.
@@ -255,6 +256,10 @@ class Connection extends ChangeNotifier {
 
       case 'lyrics':
         lyrics = LyricsInfo.fromJson(m);
+        break;
+
+      case 'discord':
+        discord = DiscordInfo.fromJson(m);
         break;
 
       case 'queue':

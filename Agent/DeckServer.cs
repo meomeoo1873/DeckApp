@@ -23,11 +23,12 @@ public sealed class DeckServer
     private readonly Sampler _sampler;
     private readonly MediaController _media;
     private readonly SpotifyLink _spotify;
+    private readonly DiscordLink _discord;
 
     // Chống dò mã: sai 5 lần thì khóa IP đó 1 phút.
     private readonly ConcurrentDictionary<string, (int Count, DateTime LockedUntil, DateTime Last)> _fails = new();
 
-    public DeckServer(AppConfig cfg, Hub hub, LayoutStore layout, Sampler sampler, MediaController media, SpotifyLink spotify)
+    public DeckServer(AppConfig cfg, Hub hub, LayoutStore layout, Sampler sampler, MediaController media, SpotifyLink spotify, DiscordLink discord)
     {
         _cfg = cfg;
         _hub = hub;
@@ -35,6 +36,7 @@ public sealed class DeckServer
         _sampler = sampler;
         _media = media;
         _spotify = spotify;
+        _discord = discord;
     }
 
     private bool IsLocked(string ip) =>
@@ -144,6 +146,7 @@ public sealed class DeckServer
             if (_sampler.LyricsJson != "") await client.SendAsync(_sampler.LyricsJson);
             if (_sampler.QueueJson != "") await client.SendAsync(_sampler.QueueJson);
             if (_sampler.MediaJson != "") await client.SendAsync(_sampler.MediaJson);
+            if (_discord.Json != "") await client.SendAsync(_discord.Json);
 
             client.Authed = true;
             _hub.Add(client);
@@ -188,6 +191,10 @@ public sealed class DeckServer
                 {
                     if (await _spotify.SkipToAsync(title)) await _hub.BroadcastAsync(_spotify.QueueJson);
                     await _sampler.PushMediaAsync();
+                }
+                else if (id.StartsWith("discord.", StringComparison.Ordinal))
+                {
+                    await _discord.ActAsync(id, root);
                 }
                 else if (id.StartsWith("media.", StringComparison.Ordinal))
                 {

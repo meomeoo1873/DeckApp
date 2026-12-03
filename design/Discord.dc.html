@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trang Discord</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{border:0;font:inherit;cursor:pointer;color:inherit;background:transparent}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.press:active{transform:scale(.96)}
+</style>
+</helmet>
+<div onPointerDown="{{swDown}}" onPointerUp="{{swUp}}" style="position: relative; width: 844px; height: 390px; box-sizing: border-box; padding: 10px 20px 8px; touch-action: pan-y; user-select: none; display: flex; flex-direction: column; gap: 8px; background: {{t.bg}}; color: {{t.text}}; font-family: {{t.font}}; overflow: hidden">
+
+  <div style="height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 4px">
+    <div style="display: flex; align-items: baseline; gap: 10px">
+      <span style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums">{{clock}}</span>
+      <span style="font-size: 13px; font-weight: 500; color: {{t.muted}}">{{dateText}}</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 2px">
+      <span style="font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-right: 6px"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{t.ok}}"></span>Máy tính chính</span>
+      <button type="button" aria-label="{{themeAria}}" title="{{themeAria}}" onClick="{{nextTheme}}" style="width: 40px; height: 40px; border-radius: 50%; color: {{t.muted}}; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <div style="flex: 1; min-height: 0; display: flex; gap: 8px">
+
+    <section aria-label="Kênh voice đang tham gia" style="width: 236px; flex: none; box-sizing: border-box; padding: 12px 12px 10px; border-radius: {{t.radius}}; display: flex; flex-direction: column; gap: 8px; background: {{t.card}}; border: 1px solid {{t.border}}">
+      <sc-if value="{{inVoice}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; font-weight: 600; color: {{t.muted}}">{{voice.server}}</span>
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 700">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="{{t.ok}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"></path></svg>
+            {{voice.channel}}
+          </span>
+          <span style="font-size: 12px; color: {{t.ok}}; font-variant-numeric: tabular-nums">Đã kết nối · {{voice.time}}</span>
+        </div>
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow: hidden">
+          <sc-for list="{{voice.members}}" as="m" hint-placeholder-count="4">
+            <div style="height: 34px; flex: none; display: flex; align-items: center; gap: 8px">
+              <span aria-hidden="true" style="width: 26px; height: 26px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; box-sizing: border-box; background: {{m.color}}; color: #07101a; box-shadow: {{m.ring}}">{{m.initial}}</span>
+              <span style="flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{m.nameColor}}">{{m.name}}</span>
+              <sc-if value="{{m.muted}}" hint-placeholder-val="{{ false }}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="{{t.hot}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Đang tắt mic" role="img"><path d="M2 2l20 20M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3M19 11a7 7 0 0 1-1.1 3.7M5 11a7 7 0 0 0 10.7 5.9M12 18v3"></path></svg>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{notInVoice}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px">
+          <span style="font-size: 15px; font-weight: 700">Chưa ở kênh voice nào</span>
+          <span style="font-size: 13px; line-height: 1.45; color: {{t.muted}}">Bấm một kênh ở giữa để vào ngay.</span>
+        </div>
+      </sc-if>
+      <div style="display: flex; gap: 6px">
+        <button type="button" class="press" aria-pressed="{{micOff}}" onClick="{{toggleMic}}" style="flex: 1; height: 48px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 700; background: {{micBg}}; color: {{micFg}}; border: 1px solid {{micBd}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{micIcon}}"></path></svg>{{micLabel}}
+        </button>
+        <button type="button" class="press" aria-pressed="{{deaf}}" onClick="{{toggleDeaf}}" style="flex: 1; height: 48px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 700; background: {{deafBg}}; color: {{deafFg}}; border: 1px solid {{deafBd}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{deafIcon}}"></path></svg>{{deafLabel}}
+        </button>
+        <button type="button" class="press" onClick="{{leave}}" disabled="{{notInVoice}}" aria-label="Rời kênh voice" style="flex: 1; height: 48px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 700; color: {{leaveFg}}; border: 1px solid {{leaveBd}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.5 13 13 0 0 0 2.7.7 2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7 13 13 0 0 0 .7 2.7 2 2 0 0 1-.5 2.1L9 10.8M22 2 2 22"></path></svg>Rời kênh
+        </button>
+      </div>
+    </section>
+
+    <section aria-label="Server và kênh voice" style="flex: 1; min-width: 0; box-sizing: border-box; border-radius: {{t.radius}}; display: flex; overflow: hidden; background: {{t.card}}; border: 1px solid {{t.border}}">
+      <div role="list" aria-label="Server" style="width: 58px; flex: none; box-sizing: border-box; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; border-right: 1px solid {{t.border}}">
+        <sc-for list="{{servers}}" as="s" hint-placeholder-count="3">
+          <button type="button" class="press" role="listitem" aria-pressed="{{s.on}}" aria-label="{{s.aria}}" onClick="{{s.pick}}" style="position: relative; width: 44px; height: 44px; border-radius: {{s.radius}}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; background: {{s.bg}}; color: {{s.fg}}">
+            {{s.initial}}
+            <sc-if value="{{s.hasBadge}}" hint-placeholder-val="{{ false }}">
+              <span aria-hidden="true" style="position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; background: {{t.hot}}; color: #ffffff">{{s.badge}}</span>
+            </sc-if>
+          </button>
+        </sc-for>
+      </div>
+      <div style="flex: 1; min-width: 0; box-sizing: border-box; padding: 12px 10px 8px; display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 4px">
+          <span style="font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{server.name}}</span>
+          <span style="font-size: 12px; color: {{t.muted}}; white-space: nowrap">{{server.voiceCount}}</span>
+        </div>
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto">
+          <sc-for list="{{channels}}" as="c" hint-placeholder-count="3">
+            <button type="button" class="press" aria-label="{{c.aria}}" onClick="{{c.join}}" style="min-height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; box-sizing: border-box; border-radius: 12px; text-align: left; background: {{c.bg}}; border: 1px solid {{c.bd}}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{c.iconColor}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"></path></svg>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                <span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{c.nameColor}}">{{c.name}}</span>
+                <sc-if value="{{c.hasPeople}}" hint-placeholder-val="{{ true }}">
+                  <span style="display: flex; align-items: center">
+                    <sc-for list="{{c.faces}}" as="f" hint-placeholder-count="3">
+                      <span aria-hidden="true" style="width: 20px; height: 20px; margin-right: -5px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #07101a; background: {{f.color}}; border: 2px solid {{t.cardSolid}}">{{f.initial}}</span>
+                    </sc-for>
+                    <span style="margin-left: 10px; font-size: 12px; color: {{t.muted}}">{{c.peopleText}}</span>
+                  </span>
+                </sc-if>
+                <sc-if value="{{c.empty}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 12px; color: {{t.muted}}">Trống · bấm để vào</span>
+                </sc-if>
+              </span>
+              <span style="font-size: 12px; font-weight: 700; white-space: nowrap; color: {{c.tagColor}}">{{c.tag}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="Thông báo Discord" style="width: 236px; flex: none; box-sizing: border-box; padding: 12px 10px 8px; border-radius: {{t.radius}}; display: flex; flex-direction: column; gap: 6px; background: {{t.card}}; border: 1px solid {{t.border}}">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 2px">
+        <span style="font-size: 12px; font-weight: 600; color: {{t.muted}}">Thông báo</span>
+        <button type="button" onClick="{{toggleScope}}" aria-pressed="{{allScope}}" style="height: 30px; padding: 0 10px; border-radius: 99px; font-size: 11px; font-weight: 700; background: {{t.track}}">{{scopeLabel}}</button>
+      </div>
+      <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto">
+        <sc-for list="{{notes}}" as="n" hint-placeholder-count="3">
+          <div style="flex: none; display: flex; gap: 8px; padding: 7px 6px; border-radius: 10px; background: {{n.bg}}">
+            <span aria-hidden="true" style="width: 26px; height: 26px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #07101a; background: {{n.color}}">{{n.initial}}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="display: flex; align-items: baseline; gap: 6px">
+                <span style="font-size: 13px; font-weight: 700; white-space: nowrap">{{n.author}}</span>
+                <span style="font-size: 11px; color: {{t.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.where}}</span>
+              </span>
+              <span style="font-size: 12px; line-height: 1.35; color: {{t.text}}">{{n.text}}</span>
+              <span style="font-size: 11px; color: {{t.muted}}">{{n.ago}}</span>
+            </span>
+          </div>
+        </sc-for>
+        <sc-if value="{{noNotes}}" hint-placeholder-val="{{ false }}">
+          <span style="margin: auto; font-size: 13px; color: {{t.muted}}">Không có thông báo mới</span>
+        </sc-if>
+      </div>
+    </section>
+  </div>
+
+  <nav aria-label="Trang (vuốt ngang để đổi)" style="height: 18px; flex: none; display: flex; align-items: center; justify-content: center; gap: 2px">
+    <a href="Keys.dc.html" aria-label="Trang Phím" style="width: 22px; height: 18px; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 99px; background: {{t.dot}}"></span></a>
+    <a href="Main.dc.html" aria-label="Trang Hệ thống" style="width: 22px; height: 18px; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 99px; background: {{t.dot}}"></span></a>
+    <a href="Media.dc.html" data-swipe="prev" aria-label="Trang Media" style="width: 22px; height: 18px; display: flex; align-items: center; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 99px; background: {{t.dot}}"></span></a>
+    <span aria-current="page" aria-label="Trang Discord" style="width: 26px; height: 18px; display: flex; align-items: center; justify-content: center"><span style="width: 18px; height: 6px; border-radius: 99px; background: {{t.accent}}"></span></span>
+  </nav>
+
+  <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Chuyển kênh voice" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: {{t.scrim}}">
+      <div style="width: 380px; box-sizing: border-box; padding: 18px; border-radius: 18px; display: flex; flex-direction: column; gap: 10px; background: {{t.sheet}}; border: 1px solid {{t.border}}">
+        <span style="font-size: 17px; font-weight: 700">Chuyển sang {{confirm.to}}?</span>
+        <span style="font-size: 13px; line-height: 1.5; color: {{t.muted}}">Bạn đang ở {{confirm.from}}. Chuyển kênh sẽ rời kênh hiện tại.</span>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px">
+          <button type="button" onClick="{{cancelMove}}" style="height: 44px; padding: 0 18px; border-radius: 99px; font-size: 14px; font-weight: 600; border: 1px solid {{t.border}}">Ở lại</button>
+          <button type="button" onClick="{{confirmMove}}" style="height: 44px; padding: 0 18px; border-radius: 99px; font-size: 14px; font-weight: 700; background: {{t.accent}}; color: {{t.onAccent}}">Chuyển kênh</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <div role="status" aria-live="polite" style="position: absolute; left: 50%; top: 14px; transform: translateX(-50%); pointer-events: none">
+    <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+      <span style="display: block; padding: 8px 14px; border-radius: 99px; font-size: 13px; font-weight: 600; white-space: nowrap; background: {{t.text}}; color: {{t.toastFg}}">{{toast}}</span>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"glass","options":["glass","cozy"],"section":"Giao diện"},"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    this.timer = setInterval(() => this.tick(), 1000);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+    clearTimeout(this.tt);
+  }
+  themes() {
+    return {
+      glass: { name: 'Glass', bg: 'radial-gradient(900px 400px at 15% 0%, #2b2368 0%, transparent 60%), radial-gradient(800px 400px at 95% 100%, #0c4a66 0%, transparent 60%), #0c1228', card: 'rgba(255,255,255,0.08)', cardSolid: '#1b2140', border: 'rgba(255,255,255,0.16)', track: 'rgba(255,255,255,0.12)', hi: 'rgba(94,224,255,0.12)', text: '#f2f5ff', muted: '#aab5d3', accent: '#5ee0ff', hot: '#ff5a3c', onAccent: '#07101a', ok: '#3ddc97', dot: 'rgba(255,255,255,0.38)', toastFg: '#0c1228', scrim: 'rgba(8,12,28,0.72)', sheet: '#1b2140', font: "'Space Grotesk', system-ui, sans-serif", radius: '16px' },
+      cozy: { name: 'Cozy', bg: 'linear-gradient(135deg, #f1eadc, #ebe1cc)', card: '#fbf7ef', cardSolid: '#fbf7ef', border: '#dccdb3', track: '#e6dcc8', hi: 'rgba(31,122,109,0.12)', text: '#2b2116', muted: '#6a5a46', accent: '#1f7a6d', hot: '#c42e1a', onAccent: '#ffffff', ok: '#1f7a4d', dot: '#b3a284', toastFg: '#fbf7ef', scrim: 'rgba(43,33,22,0.45)', sheet: '#fbf7ef', font: "'Space Grotesk', system-ui, sans-serif", radius: '14px' }
+    };
+  }
+  // Dữ liệu mẫu, tự đặt (không phải server hay người thật).
+  data() {
+    return [
+      { id: 's1', name: 'Hội Làm Video', initial: 'HV', channels: [
+        { id: 'c1', name: 'Phòng Edit', people: ['Minh', 'Lan', 'Tuấn'] },
+        { id: 'c2', name: 'Họp Team', people: [] },
+        { id: 'c3', name: 'Chill Nhạc', people: ['Hà'] } ] },
+      { id: 's2', name: 'Gaming Tối', initial: 'GT', channels: [
+        { id: 'c4', name: 'Squad 1', people: ['Khoa', 'Bảo', 'Vy', 'Nam'] },
+        { id: 'c5', name: 'Squad 2', people: [] },
+        { id: 'c6', name: 'Treo máy', people: ['Long'] } ] },
+      { id: 's3', name: 'Lớp Flutter', initial: 'LF', channels: [
+        { id: 'c7', name: 'Hỏi đáp', people: [] },
+        { id: 'c8', name: 'Học nhóm', people: ['Thảo', 'Quân'] } ] }
+    ];
+  }
+  notifications() {
+    return [
+      { id: 'n1', server: 's1', channel: 'thumbnail', author: 'Lan', text: '@bạn xem giúp thumbnail tập 12 với, mình làm 2 bản', ago: '2 phút trước' },
+      { id: 'n2', server: 's2', channel: 'rủ-chơi', author: 'Khoa', text: '@bạn tối nay 9h vào Squad 1 không?', ago: '5 phút trước' },
+      { id: 'n3', server: 's1', channel: 'lịch-quay', author: 'Tuấn', text: 'Mai quay lúc 9h sáng nha mọi người', ago: '15 phút trước' },
+      { id: 'n4', server: 's2', channel: 'chung', author: 'Vy', text: 'Có ai rảnh leo rank không', ago: '32 phút trước' },
+      { id: 'n5', server: 's3', channel: 'hỏi-đáp', author: 'Thảo', text: '@bạn PageView vuốt bị giật thì sửa sao nhỉ?', ago: '1 giờ trước' }
+    ];
+  }
+  st() {
+    return Object.assign({
+      server: 's1', voice: { server: 's1', channel: 'c1' }, joinedAt: Date.now() - 724000, mic: true, deaf: false,
+      speaking: 'Lan', pending: null, allScope: false, read: { s1: true }, toast: '', now: Date.now()
+    }, this.state || {});
+  }
+  say(msg) {
+    this.setState({ toast: msg });
+    clearTimeout(this.tt);
+    this.tt = setTimeout(() => this.setState({ toast: '' }), 2000);
+  }
+  tick() {
+    const s = this.st();
+    // Giả lập "ai đang nói": đổi người nói mỗi vài giây trong kênh đang ở.
+    let speaking = s.speaking;
+    if (s.voice && Math.random() < 0.35) {
+      const ch = this.channel(s.voice.channel);
+      const pool = ch ? ch.people.concat(s.mic && !s.deaf ? ['Bạn'] : []) : [];
+      speaking = pool.length && Math.random() < 0.8 ? pool[Math.floor(Math.random() * pool.length)] : '';
+    }
+    this.setState({ now: Date.now(), speaking: speaking });
+  }
+  channel(id) {
+    for (const sv of this.data()) for (const c of sv.channels) if (c.id === id) return Object.assign({ server: sv }, c);
+    return null;
+  }
+  join(id) {
+    const s = this.st();
+    const ch = this.channel(id);
+    this.setState({ voice: { server: ch.server.id, channel: id }, joinedAt: Date.now(), pending: null });
+    this.say('Đã vào kênh ' + ch.name);
+  }
+  renderVals() {
+    const s = this.st();
+    const themes = this.themes();
+    const keys = Object.keys(themes);
+    const key = s.theme || this.props.theme || 'glass';
+    const T = themes[key] || themes.glass;
+    const nextKey = keys[(keys.indexOf(key) + 1) % keys.length];
+    const pad = (n) => String(n).padStart(2, '0');
+    const now = new Date(s.now);
+    const palette = ['#9aa6ff', '#ffb08a', '#7ee6ff', '#c9b0ff', '#8fe0b0', '#ffd27a'];
+    const color = (name) => palette[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % palette.length];
+    const initial = (name) => name.slice(0, 1).toUpperCase();
+    const data = this.data();
+    const sv = data.find((x) => x.id === s.server) || data[0];
+    const notes = this.notifications();
+
+    const servers = data.map((x) => {
+      const on = x.id === sv.id;
+      const unread = s.read[x.id] ? 0 : notes.filter((n) => n.server === x.id).length;
+      const inHere = s.voice && s.voice.server === x.id;
+      return {
+        initial: x.initial, on: on, hasBadge: unread > 0, badge: unread,
+        radius: on ? '14px' : '22px',
+        bg: on ? T.accent : T.track, fg: on ? T.onAccent : T.text,
+        aria: x.name + (unread ? ', ' + unread + ' thông báo mới' : '') + (inHere ? ', bạn đang ở voice' : ''),
+        pick: () => { const r = Object.assign({}, s.read); r[x.id] = true; this.setState({ server: x.id, read: r }); }
+      };
+    });
+
+    const voiceCh = s.voice ? this.channel(s.voice.channel) : null;
+    const channels = sv.channels.map((c) => {
+      const here = voiceCh && voiceCh.id === c.id;
+      const people = c.people.concat(here ? ['Bạn'] : []);
+      return {
+        name: c.name, hasPeople: people.length > 0, empty: people.length === 0,
+        faces: people.slice(0, 4).map((p) => ({ initial: initial(p), color: color(p) })),
+        peopleText: people.length + ' người',
+        bg: here ? T.hi : 'transparent', bd: here ? T.accent : 'transparent',
+        nameColor: here ? T.accent : T.text, iconColor: here ? T.ok : T.muted,
+        tag: here ? 'Đang ở' : 'Vào', tagColor: here ? T.ok : T.accent,
+        aria: (here ? 'Đang ở kênh ' : 'Vào kênh ') + c.name + ', ' + people.length + ' người',
+        join: () => {
+          if (here) return;
+          if (voiceCh) this.setState({ pending: c.id });
+          else this.join(c.id);
+        }
+      };
+    });
+
+    let voice = null;
+    if (voiceCh) {
+      const secs = Math.floor((s.now - s.joinedAt) / 1000);
+      const me = { name: 'Bạn', muted: !s.mic || s.deaf };
+      voice = {
+        server: voiceCh.server.name, channel: voiceCh.name,
+        time: pad(Math.floor(secs / 60)) + ':' + pad(secs % 60),
+        members: [me].concat(voiceCh.people.map((p) => ({ name: p, muted: p === 'Tuấn' || p === 'Nam' }))).map((m) => {
+          const talking = s.speaking === m.name && !m.muted;
+          return {
+            name: m.name, initial: initial(m.name), color: color(m.name), muted: m.muted,
+            ring: talking ? '0 0 0 2px ' + T.ok : 'none', nameColor: talking ? T.ok : T.text
+          };
+        })
+      };
+    }
+
+    const shown = notes.filter((n) => s.allScope || n.server === sv.id).map((n) => {
+      const server = data.find((x) => x.id === n.server);
+      return {
+        author: n.author, initial: initial(n.author), color: color(n.author), text: n.text, ago: n.ago,
+        where: (s.allScope ? server.name + ' · ' : '') + '#' + n.channel,
+        bg: n.text.indexOf('@bạn') === 0 ? T.hi : 'transparent'
+      };
+    });
+
+    const micOff = !s.mic || s.deaf;
+    const pending = s.pending ? this.channel(s.pending) : null;
+
+    return {
+      t: T,
+      clock: pad(now.getHours()) + ':' + pad(now.getMinutes()),
+      dateText: now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' }),
+      themeAria: 'Đổi sang giao diện ' + themes[nextKey].name,
+      themeIcon: key === 'glass' ? 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4' : 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+      nextTheme: () => this.setState({ theme: nextKey }),
+
+      inVoice: !!voice, notInVoice: !voice, voice: voice || { server: '', channel: '', time: '', members: [] },
+      micOff: micOff, micLabel: micOff ? 'Mic tắt' : 'Mic',
+      micIcon: micOff ? 'M2 2l20 20M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3M19 11a7 7 0 0 1-1.1 3.7M5 11a7 7 0 0 0 10.7 5.9M12 18v3' : 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+      micBg: micOff ? T.hot : T.track, micFg: micOff ? '#ffffff' : T.text, micBd: micOff ? T.hot : 'transparent',
+      toggleMic: () => { if (s.deaf) { this.setState({ deaf: false, mic: true }); return; } this.setState({ mic: !s.mic }); },
+      deaf: s.deaf, deafLabel: s.deaf ? 'Đã tắt nghe' : 'Tai nghe',
+      deafIcon: s.deaf ? 'M2 2l20 20M3 14v-2a9 9 0 0 1 3-6.7M9.5 3.4A9 9 0 0 1 21 12v2M3 14h3v6H4a1 1 0 0 1-1-1zM21 14h-3v3' : 'M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v6H4a1 1 0 0 1-1-1zM21 14h-3v6h2a1 1 0 0 0 1-1z',
+      deafBg: s.deaf ? T.hot : T.track, deafFg: s.deaf ? '#ffffff' : T.text, deafBd: s.deaf ? T.hot : 'transparent',
+      toggleDeaf: () => this.setState({ deaf: !s.deaf }),
+      leaveFg: voice ? T.hot : T.muted, leaveBd: voice ? T.hot : T.border,
+      leave: () => { if (voiceCh) { this.setState({ voice: null }); this.say('Đã rời ' + voiceCh.name); } },
+
+      servers: servers,
+      server: { name: sv.name, voiceCount: sv.channels.reduce((a, c) => a + c.people.length, 0) + (voiceCh && voiceCh.server.id === sv.id ? 1 : 0) + ' người đang voice' },
+      channels: channels,
+
+      notes: shown, noNotes: shown.length === 0,
+      allScope: s.allScope, scopeLabel: s.allScope ? 'Mọi server' : 'Server này',
+      toggleScope: () => this.setState({ allScope: !s.allScope }),
+
+      confirming: !!pending,
+      confirm: { to: pending ? pending.name : '', from: voiceCh ? voiceCh.name + ' (' + voiceCh.server.name + ')' : '' },
+      cancelMove: () => this.setState({ pending: null }),
+      confirmMove: () => { if (pending) this.join(pending.id); },
+
+      hasToast: !!s.toast, toast: s.toast,
+      swDown: (e) => { this.sw = { x: e.clientX, y: e.clientY }; },
+      swUp: (e) => {
+        const p = this.sw; this.sw = null;
+        if (!p) return;
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const a = e.currentTarget.querySelector(dx < 0 ? 'a[data-swipe="next"]' : 'a[data-swipe="prev"]');
+        if (a) a.click();
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

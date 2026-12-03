@@ -18,6 +18,15 @@ public sealed class AppConfig
     /// <summary>Refresh token Spotify (sống 6 tháng). Ai có nó thì điều khiển được Spotify của bạn: không chia sẻ config.json.</summary>
     public string SpotifyRefreshToken { get; set; } = "";
 
+    /// <summary>App Discord do người dùng tự tạo ở Developer Portal (RPC cần cả client secret để đổi mã đăng nhập).</summary>
+    public string DiscordClientId { get; set; } = "";
+    public string DiscordClientSecret { get; set; } = "";
+
+    /// <summary>Phiên Discord (giữ quyền điều khiển Discord của bạn: không chia sẻ config.json).</summary>
+    public string DiscordAccessToken { get; set; } = "";
+    public string DiscordRefreshToken { get; set; } = "";
+    public DateTime DiscordTokenExpires { get; set; }
+
     private static readonly object SaveLock = new();
 
     public void Save()

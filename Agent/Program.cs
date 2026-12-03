@@ -11,6 +11,7 @@ Console.OutputEncoding = Encoding.UTF8;
 // Tự kiểm tra (chỉ chạy ở bản Debug; sai thì dừng ngay với thông báo).
 Lyrics.SelfTest();
 SpotifyLink.SelfTest();
+DiscordLink.SelfTest();
 
 // Chương trình khác đang giữ cổng thì dừng ngay, kẻo điện thoại nói chuyện nhầm với nó.
 if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == DeckServer.Port))
@@ -34,7 +35,8 @@ catch (Exception e)
 }
 var spotify = new SpotifyLink(cfg);
 var sampler = new Sampler(hub, media, sensors, spotify);
-var server = new DeckServer(cfg, hub, layout, sampler, media, spotify);
+var discord = new DiscordLink(cfg, hub);
+var server = new DeckServer(cfg, hub, layout, sampler, media, spotify, discord);
 var usb = new UsbBridge();
 
 var builder = WebApplication.CreateBuilder(args);
@@ -96,7 +98,8 @@ api.MapGet("/status", () => new
     layoutPath = AppConfig.LayoutPath,
     usb = new { adb = usb.AdbPath, devices = usb.Devices },
     cpuTemp = new { ok = sensors?.CpuTempOk == true, pawnio = HardwareSensors.PawnIoInstalled, admin = HardwareSensors.IsAdmin },
-    spotify = new { linked = spotify.Linked, clientId = cfg.SpotifyClientId, error = spotify.Error, redirectUri = SpotifyLink.RedirectUri }
+    spotify = new { linked = spotify.Linked, clientId = cfg.SpotifyClientId, error = spotify.Error, redirectUri = SpotifyLink.RedirectUri },
+    discord = new { status = discord.Status, error = discord.Error, clientId = cfg.DiscordClientId, redirectUri = DiscordLink.RedirectUri }
 });
 
 // Liên kết Spotify: Studio gửi Client ID, nhận link đăng nhập rồi mở ở tab mới.
@@ -114,6 +117,24 @@ api.MapPost("/spotify/unlink", () =>
     return Results.Ok(new { ok = true });
 });
 
+// Discord: Studio gửi Client ID + Client Secret của app người dùng tự tạo; agent tự kết nối với app Discord.
+api.MapPost("/discord/setup", async (HttpRequest req) =>
+{
+    var body = await req.ReadFromJsonAsync<Dictionary<string, string>>();
+    var error = discord.Setup(body?.GetValueOrDefault("clientId") ?? "", body?.GetValueOrDefault("clientSecret") ?? "");
+    return error == null ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error });
+});
+api.MapPost("/discord/reconnect", () =>
+{
+    discord.Reconnect();
+    return Results.Ok(new { ok = true });
+});
+api.MapPost("/discord/unlink", () =>
+{
+    discord.Unlink();
+    return Results.Ok(new { ok = true });
+});
+
 // Spotify chuyển trình duyệt về đây sau khi đăng nhập (không có khóa Studio; được bảo vệ bằng "state").
 app.MapGet("/spotify/callback", async (string? code, string? state, string? error) =>
 {
@@ -128,6 +149,7 @@ layout.Watch(hub);
 _ = sampler.RunAsync(app.Lifetime.ApplicationStopping);
 _ = usb.RunAsync(app.Lifetime.ApplicationStopping);
 _ = spotify.RunAsync(hub, app.Lifetime.ApplicationStopping);
+_ = discord.RunAsync(app.Lifetime.ApplicationStopping);
 
 PrintBanner();
 app.Run();

@@ -245,3 +245,84 @@ class MediaInfo {
         volume: j['volume'] is num ? (j['volume'] as num).toInt() : null,
       );
 }
+
+// ---------------------------------------------------------------- Discord
+
+class DcMember {
+  const DcMember(this.id, this.name, this.mute, this.deaf, this.speaking, this.avatar);
+  final String id, name, avatar; // avatar: link ảnh, rỗng = không có
+  final bool mute, deaf, speaking;
+}
+
+class DcChannel {
+  const DcChannel(this.id, this.name, this.people);
+  final String id, name;
+  final List<(String name, String avatar)> people;
+}
+
+class DcNote {
+  const DcNote(this.guildId, this.channel, this.author, this.text, this.ts, this.icon);
+  final String guildId, channel, author, text, icon; // guildId rỗng: tin nhắn riêng
+  final int ts; // giây Unix
+}
+
+/// Trạng thái Discord trên máy tính. status: off | need_setup | no_discord | connecting | authorizing | ready | error.
+class DiscordInfo {
+  const DiscordInfo({
+    this.status = 'off',
+    this.error = '',
+    this.mute = false,
+    this.deaf = false,
+    this.voiceId,
+    this.voiceName = '',
+    this.voiceGuild = '',
+    this.since = 0,
+    this.members = const [],
+    this.guilds = const [],
+    this.guildId,
+    this.channels = const [],
+    this.notes = const [],
+  });
+
+  final String status, error, voiceName, voiceGuild;
+  final bool mute, deaf;
+  final String? voiceId, guildId; // voiceId null: không ở kênh thoại nào
+  final int since;
+  final List<DcMember> members;
+  final List<(String id, String name, String icon)> guilds;
+  final List<DcChannel> channels;
+  final List<DcNote> notes;
+
+  String guildName(String id) => guilds.firstWhere((g) => g.$1 == id, orElse: () => (id, '', '')).$2;
+
+  factory DiscordInfo.fromJson(Map<String, dynamic> j) {
+    List<Map<String, dynamic>> maps(dynamic v) => [if (v is List) for (final e in v) if (e is Map<String, dynamic>) e];
+    final mic = j['mic'] is Map ? j['mic'] as Map : const {};
+    final voice = j['voice'] is Map<String, dynamic> ? j['voice'] as Map<String, dynamic> : null;
+    return DiscordInfo(
+      status: _s(j['status']),
+      error: _s(j['error']),
+      mute: mic['mute'] == true,
+      deaf: mic['deaf'] == true,
+      voiceId: voice == null ? null : _s(voice['id']),
+      voiceName: _s(voice?['name']),
+      voiceGuild: _s(voice?['guild']),
+      since: _i(voice?['since'], 0),
+      members: [
+        for (final m in maps(voice?['members']))
+          DcMember(_s(m['id']), _s(m['name']), m['mute'] == true, m['deaf'] == true, m['speaking'] == true,
+              _s(m['avatar'])),
+      ],
+      guilds: [for (final g in maps(j['guilds'])) (_s(g['id']), _s(g['name']), _s(g['icon']))],
+      guildId: j['guildId'] is String ? j['guildId'] as String : null,
+      channels: [
+        for (final c in maps(j['channels']))
+          DcChannel(_s(c['id']), _s(c['name']), [for (final p in maps(c['people'])) (_s(p['name']), _s(p['avatar']))]),
+      ],
+      notes: [
+        for (final n in maps(j['notes'])) DcNote(_s(n['guildId']), _s(n['channel']), _s(n['author']), _s(n['text']), _i(n['ts'], 0),
+            _s(n['icon'])),
+      ],
+    );
+  }
+}

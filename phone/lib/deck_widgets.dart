@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import 'connection.dart';
+import 'discord_widgets.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'util.dart';
@@ -61,6 +62,12 @@ Widget buildDeckWidget(String kind, Connection c, DeckTheme t) {
     case 'media':
       return MediaWidget(
           t: t, media: c.media, art: c.currentArt, onAction: c.sendAction);
+    case 'discord.voice':
+      return DiscordVoiceWidget(t: t, conn: c);
+    case 'discord.servers':
+      return DiscordServersWidget(t: t, conn: c);
+    case 'discord.notes':
+      return DiscordNotesWidget(t: t, conn: c);
     default:
       return DeckCard(
         t: t,
