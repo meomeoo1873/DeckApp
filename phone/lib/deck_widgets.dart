@@ -1156,19 +1156,24 @@ class MediaWidget extends StatelessWidget {
               ],
             );
           }
+          // Ô cao: ảnh bìa và tên bài cùng một hàng, chiếm hết phần trên; nút điều khiển ở dưới.
           return Column(
             children: [
               Expanded(
-                child: Center(
-                  child: AspectRatio(aspectRatio: 1, child: _art(null)),
+                child: LayoutBuilder(
+                  builder: (context, top) {
+                    final artSize = math.min(top.maxHeight, top.maxWidth * 0.45);
+                    return Row(
+                      children: [
+                        _art(artSize),
+                        const SizedBox(width: 14),
+                        Expanded(child: _titleBlock(titleSize: 20)),
+                      ],
+                    );
+                  },
                 ),
               ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _titleBlock(titleSize: 18),
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               _progress(),
               FittedBox(child: _controls()),
               if (media.volume != null) _volume(),
