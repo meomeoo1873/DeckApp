@@ -235,5 +235,10 @@ code.input { display: flex; align-items: center; }
 .ip-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.8; }
 .ip-list b { font-variant-numeric: tabular-nums; }
 
+.ctx-menu { position: fixed; z-index: 50; min-width: 168px; padding: 4px; display: flex; flex-direction: column; border-radius: 12px; background: var(--bg); border: 1px solid var(--line2); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+.ctx-menu[hidden] { display: none; }
+.ctx-menu button { height: 36px; padding: 0 12px; border-radius: 8px; text-align: left; font-size: 13px; font-weight: 500; }
+.ctx-menu button:not(:disabled):hover, .ctx-menu button:focus-visible { background: var(--hover); outline: none; }
+.ctx-menu .danger:not(:disabled) { color: var(--danger); }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
 #toast.on { opacity: 1; }

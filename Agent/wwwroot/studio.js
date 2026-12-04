@@ -976,12 +976,65 @@
     if (again) again.focus();
   });
   $('undo').addEventListener('click', undo);
-  $('del-page').addEventListener('click', () => {
+  function deletePage(i) {
     if (st.layout.pages.length <= 1) return;
-    const name = page().name;
-    commit(() => { st.layout.pages.splice(st.pageIdx, 1); st.pageIdx = Math.max(0, st.pageIdx - 1); st.sel = null; });
+    const name = st.layout.pages[i].name || 'Trang ' + (i + 1);
+    // Xóa trang đang mở thì lùi về trang trước; xóa trang phía trên thì trang đang mở vẫn giữ nguyên.
+    commit(() => { st.layout.pages.splice(i, 1); if (st.pageIdx >= i) st.pageIdx = Math.max(0, st.pageIdx - 1); st.sel = null; });
     toast('Đã xóa trang ' + name + '. Bấm Hoàn tác nếu nhầm.');
+  }
+  $('del-page').addEventListener('click', () => deletePage(st.pageIdx));
+
+  // Menu chuột phải trên một trang ở cột trái: Đổi tên, Xóa trang.
+  const pageMenu = $('page-menu');
+  let menuPage = -1;
+  function openPageMenu(i, x, y) {
+    menuPage = i;
+    pageMenu.querySelector('[data-act="delete"]').disabled = st.layout.pages.length <= 1;
+    pageMenu.hidden = false;
+    // Giữ menu trong cửa sổ khi bấm sát mép phải / dưới
+    pageMenu.style.left = Math.max(8, Math.min(x, innerWidth - pageMenu.offsetWidth - 8)) + 'px';
+    pageMenu.style.top = Math.max(8, Math.min(y, innerHeight - pageMenu.offsetHeight - 8)) + 'px';
+    pageMenu.querySelector('button').focus();
+  }
+  function closePageMenu(refocus) {
+    if (pageMenu.hidden) return;
+    pageMenu.hidden = true;
+    if (refocus) document.querySelector(`[data-page="${menuPage}"]`)?.focus();
+  }
+  $('pages').addEventListener('contextmenu', (e) => {
+    const b = e.target.closest('[data-page]');
+    if (!b) return;
+    e.preventDefault();
+    // Phím Menu / Shift + F10 không có tọa độ chuột: mở ngay dưới tên trang.
+    const r = b.getBoundingClientRect(), kb = e.clientX === 0 && e.clientY === 0;
+    openPageMenu(+b.dataset.page, kb ? r.left + 12 : e.clientX, kb ? r.bottom : e.clientY);
   });
+  pageMenu.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act) return;
+    const i = menuPage;
+    closePageMenu(false);
+    if (act === 'delete') { deletePage(i); return; }
+    // Đổi tên: mở trang đó rồi chọn sẵn chữ trong ô tên trang ở trên cùng, gõ đè rồi Enter.
+    st.pageIdx = i; st.sel = null; st.pane = null;
+    render();
+    $('page-title').focus();
+    $('page-title').select();
+  });
+  pageMenu.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closePageMenu(true); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...pageMenu.querySelectorAll('button:not(:disabled)')];
+    const k = items.indexOf(document.activeElement);
+    items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  });
+  pageMenu.addEventListener('focusout', (e) => { if (!pageMenu.contains(e.relatedTarget)) closePageMenu(false); });
+  document.addEventListener('pointerdown', (e) => { if (!pageMenu.contains(e.target)) closePageMenu(false); });
+  document.addEventListener('scroll', () => closePageMenu(false), true);
+  addEventListener('resize', () => closePageMenu(false));
+  addEventListener('blur', () => closePageMenu(false));
   $('nav-look').addEventListener('click', () => togglePane('look'));
   $('autostart').addEventListener('change', async (e) => {
     const box = e.target, on = box.checked;
