@@ -181,7 +181,7 @@
   // ---------- trạng thái ----------
   const st = {
     layout: null, pageIdx: 0, sel: null,
-    lib: 'key', q: '', showJson: false, pane: null, hist: [], saving: false, savedAt: '', saveError: '',
+    lib: 'key', q: '', pane: null, hist: [], saving: false, savedAt: '', saveError: '',
     lastSaved: '', status: null, conn: 'ok', focusId: null
   };
   let seq = 0;
@@ -540,7 +540,7 @@
   function renderSync() {
     const el = $('sync');
     el.className = st.saveError ? 'error' : st.saving ? 'saving' : '';
-    el.textContent = st.saveError || (st.saving ? 'Đang lưu…' : st.savedAt ? 'Đã lưu ' + st.savedAt + ' · đã gửi sang điện thoại' : 'Đã đồng bộ với layout.json');
+    el.textContent = st.saveError || (st.saving ? 'Đang lưu…' : st.savedAt ? 'Đã lưu ' + st.savedAt + ' · đã gửi sang điện thoại' : 'Đã lưu');
     $('undo').disabled = !st.hist.length;
   }
 
@@ -553,6 +553,12 @@
 
   // ---------- ô chỉnh riêng cho từng loại phím ----------
   let apps = null; // app trong menu Start, lấy từ agent một lần
+  const PICK_FILE = '::pick-file::'; // giá trị của mục "Chọn file khác…", không thể là đường dẫn thật
+  const fileName = (p) => p.split(/[\\/]/).pop().replace(/\.(exe|lnk|bat|cmd|url)$/i, '');
+  /// Nhờ agent mở hộp chọn file; trả đường dẫn hoặc null nếu bấm Hủy.
+  async function pickAppFile() {
+    try { return (await (await api('POST', '/pick-app')).json()).path || null; } catch (err) { toast(err.message); return null; }
+  }
   async function loadApps() {
     if (apps) return;
     try { apps = await (await api('GET', '/apps')).json(); } catch (_) { apps = []; }
@@ -581,7 +587,11 @@
     switch (kind) {
       case 'key.app': {
         if (!apps) { loadApps(); return '<p class="muted small">Đang lấy danh sách app…</p>'; }
-        return selectHtml(id, attrs, apps.map((a) => [a.path, a.name]), value, 'Chọn app…', '');
+        // Mục đầu: mở hộp chọn file của Windows cho app không có trong menu Start.
+        // App đã chọn bằng file: hiện tên file thay vì cả đường dẫn.
+        const list = [[PICK_FILE, 'Chọn file khác… (.exe, lối tắt)'], ...apps.map((a) => [a.path, a.name])];
+        if (value && !apps.some((a) => a.path === value)) list.splice(1, 0, [value, fileName(value)]);
+        return selectHtml(id, attrs, list, value, 'Chọn app…', '');
       }
       case 'key.web': return `<input id="${id}" ${attrs} value="${v}" placeholder="https://youtube.com" spellcheck="false">`;
       case 'key.folder': return `<input id="${id}" ${attrs} value="${v}" placeholder="D:\\Downloads" spellcheck="false">`;
@@ -599,7 +609,7 @@
   function keyFields(w) {
     const k = w.kind;
     const hints = {
-      'key.app': 'Mở app; nếu app đã mở thì thường chỉ đưa cửa sổ lên trước. Nắp phím dùng icon thật của app.',
+      'key.app': 'Mở app; nếu app đã mở thì thường chỉ đưa cửa sổ lên trước. Nắp phím dùng icon thật của app. Không thấy app trong danh sách thì chọn "Chọn file khác…" ở đầu danh sách.',
       'key.web': 'Mở trong trình duyệt mặc định. Chỉ nhận địa chỉ bắt đầu bằng http:// hoặc https://.',
       'key.folder': 'Dán đường dẫn thư mục (chép từ thanh địa chỉ của File Explorer).',
       'key.hotkey': 'Bấm vào ô rồi nhấn tổ hợp phím (ví dụ Ctrl + Shift + M). Backspace để xóa. Phím được gửi vào cửa sổ đang mở trên máy tính.',
@@ -690,8 +700,6 @@
         : 'Trang có widget: đây là số ô lưới; widget và phím chiếm nhiều ô. Muốn bớt cột / hàng thì dời các ô ở mép trước.'}</p>`;
       html += `<label class="check"><input type="checkbox" id="page-hidden"${p.hidden ? ' checked' : ''}> Trang con (ẩn khỏi vuốt, chỉ mở bằng phím Thư mục phím)</label>`;
     }
-    html += `<div class="sep"></div><button type="button" class="btn" data-act="json" aria-expanded="${st.showJson}">${st.showJson ? 'Ẩn layout.json' : 'Xem layout.json'}</button>`;
-    if (st.showJson) html += `<pre class="json">${esc(serialize())}</pre>`;
     // Vẽ lại sau +/−, chọn trong danh sách...: đưa con trỏ bàn phím về đúng nút / ô cũ.
     // Không áp cho ô gõ chữ: chúng chỉ đổi khi rời ô (Tab, bấm chỗ khác), kéo con trỏ về là kẹt.
     const ins = $('inspector'), a = document.activeElement;
@@ -711,7 +719,7 @@
     $('lib-grid').innerHTML = items.length ? items.map((k) => {
       const c = CATALOG[k];
       return `<button type="button" class="lib-item" data-add="${k}" aria-label="Thêm ${esc(c.name)}">${svg(c.icon)}<span><b>${esc(c.name)}</b>` +
-        `<small class="${c.ready ? 'ready' : ''}">${c.def[0]}×${c.def[1]} · ${c.ready ? 'điện thoại đã vẽ được' : 'sắp có'}</small></span></button>`;
+        `<small>${c.def[0]}×${c.def[1]}${c.ready ? '' : ' · sắp có'}</small></span></button>`;
     }).join('') : `<p class="muted small" style="margin:0">Không có mục nào khớp "${esc(st.q)}".</p>`;
   }
 
@@ -975,6 +983,18 @@
     toast('Đã xóa trang ' + name + '. Bấm Hoàn tác nếu nhầm.');
   });
   $('nav-look').addEventListener('click', () => togglePane('look'));
+  $('autostart').addEventListener('change', async (e) => {
+    const box = e.target, on = box.checked;
+    box.disabled = true;
+    try {
+      await api('POST', '/autostart', JSON.stringify({ on }));
+      toast(on ? 'DeckAgent sẽ tự chạy ẩn khi bật máy' : 'Đã tắt tự chạy khi bật máy');
+    } catch (err) {
+      box.checked = !on;
+      toast(err.message);
+    }
+    box.disabled = false;
+  });
   $('go-look').addEventListener('click', () => togglePane('look'));
   $('look-body').addEventListener('click', (e) => {
     const b = e.target.closest('[data-look-k]');
@@ -998,7 +1018,6 @@
     const w = selWidget();
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.act === 'json') { st.showJson = !st.showJson; renderInspector(); return; }
     if (b.dataset.grid) { resizeGrid(b.dataset.grid, +b.dataset.d); return; }
     if (!w) return;
     if (b.dataset.act === 'remove') { remove(w._id); return; }
@@ -1030,6 +1049,13 @@
       commit(() => { if (v) w.label = v; else delete w.label; });
     } else if (e.target.id === 'key-action') {
       commit(() => { w.kind = e.target.value; delete w.target; if (w.kind !== 'key.macro') delete w.steps; });
+    } else if (e.target.value === PICK_FILE) {
+      // Chọn file khác…: chờ hộp chọn file; bấm Hủy thì vẽ lại để ô chọn quay về app cũ.
+      const step = e.target.dataset.stepTarget;
+      pickAppFile().then((path) => {
+        if (!path) { renderInspector(); return; }
+        commit(() => { if (step != null) w.steps[+step].target = path; else w.target = path; });
+      });
     } else if (e.target.dataset.target != null && !e.target.hasAttribute('data-hotkey')) {
       const v = e.target.value.trim();
       commit(() => { if (v) w.target = v; else delete w.target; });
@@ -1074,6 +1100,9 @@
       st.status = await (await api('GET', '/status')).json();
       if (st.conn !== 'ok') { st.conn = 'ok'; renderBanner(); }
       renderSide();
+      const as = st.status.autostart;
+      $('autostart-row').hidden = !as || !as.supported;
+      if (as && !$('autostart').disabled) $('autostart').checked = as.on;
       if (st.pane === 'connect') renderConnect();
       else if (st.layout && !drag) $('mock-pc').textContent = st.status.machine;
       // Danh sách cảnh / nguồn OBS vừa đổi: vẽ lại ô chỉnh phím OBS (trừ khi người dùng đang thao tác trong đó).

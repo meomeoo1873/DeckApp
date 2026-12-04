@@ -136,7 +136,19 @@ api.MapGet("/status", () => new
     cpuTemp = new { ok = sensors?.CpuTempOk == true, pawnio = HardwareSensors.PawnIoInstalled, admin = HardwareSensors.IsAdmin },
     spotify = new { linked = spotify.Linked, clientId = cfg.SpotifyClientId, error = spotify.Error, redirectUri = SpotifyLink.RedirectUri },
     discord = new { status = discord.Status, error = discord.Error, clientId = cfg.DiscordClientId, redirectUri = DiscordLink.RedirectUri },
-    obs = new { status = obs.Status, scenes = obs.Scenes, audio = obs.AudioNames, sources = obs.SourceNames }
+    obs = new { status = obs.Status, scenes = obs.Scenes, audio = obs.AudioNames, sources = obs.SourceNames },
+    // Chỉ bản cài đặt (chạy ẩn) mới có công tắc; chạy bằng dotnet run thì Studio ẩn nó đi.
+    autostart = new { supported = headless, on = AutoStart.On }
+});
+
+// Công tắc "Khởi động cùng Windows" trong Studio.
+api.MapPost("/autostart", async (HttpRequest req) =>
+{
+    if (!headless) return Results.BadRequest(new { error = "Chỉ bật được ở bản cài đặt của DeckAgent." });
+    var body = await req.ReadFromJsonAsync<Dictionary<string, bool>>();
+    if (body == null || !body.TryGetValue("on", out var on)) return Results.BadRequest(new { error = "Thiếu giá trị bật / tắt." });
+    AutoStart.Set(on);
+    return Results.Ok(new { ok = true });
 });
 
 // Liên kết Spotify: Studio gửi Client ID, nhận link đăng nhập rồi mở ở tab mới.
@@ -174,6 +186,8 @@ api.MapPost("/discord/unlink", () =>
 
 // Danh sách app trong menu Start để Studio chọn cho phím mở app.
 api.MapGet("/apps", () => KeyActions.StartMenuApps().Select(a => new { name = a.Name, path = a.Path }));
+// App không có trong menu Start: Studio nhờ agent mở hộp chọn file của Windows (trang web không tự lấy được đường dẫn file).
+api.MapPost("/pick-app", async () => Results.Ok(new { path = await Tray.PickAppFile() }));
 
 // Spotify chuyển trình duyệt về đây sau khi đăng nhập (không có khóa Studio; được bảo vệ bằng "state").
 app.MapGet("/spotify/callback", async (string? code, string? state, string? error) =>

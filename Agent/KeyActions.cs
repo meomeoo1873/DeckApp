@@ -64,7 +64,7 @@ public sealed class KeyActions
             case "key.media":
                 await _media.ActAsync("media.playpause", null);
                 break;
-            case "key.app" when target.Length > 0 && File.Exists(target):
+            case "key.app" when target.Length > 0 && (File.Exists(target) || IsStoreApp(target)):
                 Open(target);
                 break;
             case "key.web" when Uri.TryCreate(target, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http"):
@@ -201,7 +201,14 @@ public sealed class KeyActions
 
     // ---------- App trong menu Start (cho Studio chọn) và icon app ----------
 
-    /// <summary>Lối tắt trong menu Start: tên hiển thị + đường dẫn file .lnk.</summary>
+    // App Store (MSIX) như Claude, Netflix không có file .lnk: mở bằng "shell:AppsFolder\<AUMID>",
+    // AUMID dạng "HọGói_mãsố!App" (dấu ! là dấu hiệu app Store).
+    private const string AppsFolder = @"shell:AppsFolder\";
+
+    private static bool IsStoreApp(string target) =>
+        target.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase) && target.IndexOf('!') > AppsFolder.Length;
+
+    /// <summary>App trong menu Start: lối tắt .lnk, rồi tới app Store chưa có lối tắt cùng tên.</summary>
     public static List<(string Name, string Path)> StartMenuApps()
     {
         var dirs = new[]
@@ -212,21 +219,58 @@ public sealed class KeyActions
         return dirs.Where(Directory.Exists)
             .SelectMany(d => Directory.EnumerateFiles(d, "*.lnk", SearchOption.AllDirectories))
             .Select(f => (Name: System.IO.Path.GetFileNameWithoutExtension(f), Path: f))
+            .Concat(StoreApps())
             .Where(x => !x.Name.Contains("uninstall", StringComparison.OrdinalIgnoreCase) && !x.Name.StartsWith("Gỡ cài đặt"))
             .DistinctBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
             .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
-    /// <summary>Icon của file (exe hoặc lối tắt) dạng ảnh, do Windows vẽ sẵn; null nếu không lấy được.</summary>
+    // Danh sách app giống menu Start của Windows (Get-StartApps), chỉ lấy app Store.
+    private static List<(string Name, string Path)> StoreApps()
+    {
+        var list = new List<(string Name, string Path)>();
+        if (Type.GetTypeFromProgID("Shell.Application") is not { } t) return list;
+        dynamic shell = Activator.CreateInstance(t)!;
+        try
+        {
+            var items = shell.NameSpace("shell:AppsFolder").Items();
+            for (var i = 0; i < (int)items.Count; i++)
+            {
+                var item = items.Item(i);
+                string name = item.Name, id = item.Path;
+                if (IsStoreApp(AppsFolder + id)) list.Add((name, AppsFolder + id));
+            }
+        }
+        catch (Exception e) when (e is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        {
+            Console.WriteLine("Không đọc được danh sách app Store: " + e.Message);
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(shell);
+        }
+        return list;
+    }
+
+    /// <summary>Icon của file (exe hoặc lối tắt) hay app Store dạng ảnh, do Windows vẽ sẵn; null nếu không lấy được.</summary>
     public static async Task<byte[]?> IconAsync(string path)
     {
         try
         {
-            // WinRT từ chối mở file .lnk: lấy file icon / exe mà lối tắt trỏ tới.
-            if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) path = ShortcutIconFile(path) ?? path;
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            using var thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 96);
+            Windows.Storage.Streams.IRandomAccessStreamWithContentType? thumb;
+            if (IsStoreApp(path))
+            {
+                thumb = await StoreLogoAsync(path[AppsFolder.Length..]);
+            }
+            else
+            {
+                // WinRT từ chối mở file .lnk: lấy file icon / exe mà lối tắt trỏ tới.
+                if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) path = ShortcutIconFile(path) ?? path;
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+                thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 96);
+            }
+            using var owned = thumb;
             if (thumb == null || thumb.Size == 0 || thumb.Size > 512 * 1024) return null;
             using var s = thumb.AsStreamForRead();
             using var ms = new MemoryStream();
@@ -238,6 +282,17 @@ public sealed class KeyActions
             Console.WriteLine($"Không lấy được icon {path}: {e.GetType().Name} {e.Message}");
             return null; // file đã bị xóa, không có quyền...
         }
+    }
+
+    // Logo app Store lấy từ gói cài của chính app (của người dùng hiện tại, không cần quyền Admin).
+    private static async Task<Windows.Storage.Streams.IRandomAccessStreamWithContentType?> StoreLogoAsync(string aumid)
+    {
+        var family = aumid[..aumid.IndexOf('!')];
+        foreach (var pkg in new Windows.Management.Deployment.PackageManager().FindPackagesForUser(string.Empty, family))
+            foreach (var entry in await pkg.GetAppListEntriesAsync())
+                if (string.Equals(entry.AppUserModelId, aumid, StringComparison.OrdinalIgnoreCase))
+                    return await entry.DisplayInfo.GetLogo(new Windows.Foundation.Size(96, 96)).OpenReadAsync();
+        return null;
     }
 
     private static string? ShortcutIconFile(string lnk)
@@ -290,5 +345,7 @@ public sealed class KeyActions
         Debug.Assert(ParseHotkey("Ctrl+Shift+M") is [0x11, 0x10, 0x4D], "Ctrl+Shift+M");
         Debug.Assert(ParseHotkey("win + f5") is [0x5B, 0x74], "không phân biệt hoa thường, có khoảng trắng");
         Debug.Assert(ParseHotkey("Ctrl+Foo") == null && ParseHotkey("") == null, "tên phím lạ: null");
+        Debug.Assert(IsStoreApp(@"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude"), "AUMID app Store");
+        Debug.Assert(!IsStoreApp(@"shell:AppsFolder\!x") && !IsStoreApp(@"C:\a!b.exe"), "không phải app Store");
     }
 }

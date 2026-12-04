@@ -1,11 +1,12 @@
 <!--
-  Bộ cài DeckAgent: chép vào C:\Program Files\DeckApp, tạo lối tắt ở menu Start và màn hình nền,
+  Bộ cài DeckAgent: chép vào C:\Program Files\DeckApp (người cài đổi được thư mục), tạo lối tắt ở menu Start và màn hình nền,
   mở tường lửa cổng 48765 cho điện thoại, tự chạy (ẩn) khi đăng nhập Windows.
   Gỡ cài đặt xóa hết những thứ trên; giữ lại %APPDATA%\DeckApp (layout, mã ghép đôi, liên kết Spotify/Discord).
   Chữ trong bộ cài để tiếng Anh: bảng mã của file .msi không hiển thị đủ dấu tiếng Việt.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 
   <!-- UpgradeCode cố định mãi mãi: bản mới cài đè lên bản cũ thay vì cài thành hai bản. -->
@@ -20,6 +21,16 @@
 
     <!-- DeckAgent chạy ẩn ở khay: tắt nó trước khi chép đè (cập nhật) hoặc gỡ cài đặt. -->
     <util:CloseApplication Id="CloseAgent" Target="DeckAgent.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" />
+
+    <!-- Các trang kiểu Next: Welcome → chọn thư mục cài → Install → Finish. Bỏ trang giấy phép
+         (Order 2 đè lên nút Next/Back mặc định đang trỏ tới trang giấy phép). -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />
+    </UI>
+    <WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(sys.SOURCEFILEDIR)dialog.bmp" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="DeckApp" />
@@ -38,11 +49,14 @@
                   Description="DeckApp: Stream Deck on your Android phone" WorkingDirectory="INSTALLFOLDER" Icon="deck.ico" />
         <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="DeckAgent"
                   Description="DeckApp: Stream Deck on your Android phone" WorkingDirectory="INSTALLFOLDER" Icon="deck.ico" />
-        <!-- Điện thoại nối qua Wi-Fi vào cổng 48765; chỉ mở cho chính DeckAgent.exe. -->
-        <fw:FirewallException Id="AgentFirewall" Name="DeckAgent" Port="48765" Protocol="tcp" Scope="any" />
+        <!-- Điện thoại nối qua Wi-Fi vào cổng 48765; luật chỉ cho chính DeckAgent.exe nhận kết nối TCP.
+             Không ghi Port: WiX 5.0.2 gán cổng lỗi 0x80070057 làm hỏng cả lần cài. -->
+        <fw:FirewallException Id="AgentFirewall" Name="DeckAgent" Protocol="tcp" Scope="any" />
       </File>
-      <!-- Tự chạy khi đăng nhập, kèm tham số background: không tự mở Studio. -->
-      <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="DeckAgent"
+      <!-- Tự chạy khi đăng nhập, kèm tham số background: không tự mở Studio.
+           Ghi cho người dùng đang cài (HKCU) để công tắc trong Studio bật / tắt được mà không cần quyền Admin;
+           gỡ cài đặt thì dòng này cũng bị xóa. -->
+      <RegistryValue Root="HKCU" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="DeckAgent"
                      Type="string" Value="&quot;[#AgentExe]&quot; --background" />
     </Component>
 

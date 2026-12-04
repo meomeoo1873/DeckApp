@@ -1,0 +1,13 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <!-- UpgradeCode cố định mãi mãi (khác của .msi): file .exe bản mới sẽ thay bản cũ. -->
+  <Bundle Name="DeckApp" Manufacturer="DeckApp" Version="$(var.Version)"
+          UpgradeCode="5E0065BB-D528-42C3-9121-3DEEF88F5AAF" IconSourceFile="$(var.IconFile)">
+    <BootstrapperApplication>
+      <!-- Hiện thẳng các trang Next / chọn thư mục của file .msi, không thêm cửa sổ riêng của .exe -->
+      <bal:WixInternalUIBootstrapperApplication LogoFile="$(sys.SOURCEFILEDIR)logo.png" />
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage SourceFile="$(var.MsiFile)" bal:PrimaryPackageType="default" />
+    </Chain>
+  </Bundle>
+</Wix>

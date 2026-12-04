@@ -9,11 +9,15 @@
     <DefineConstants>Version=$(DeckVersion);PublishDir=$(PublishDir);IconFile=$(MSBuildThisFileDirectory)..\Agent\deck.ico</DefineConstants>
     <!-- Tên file trong bộ cài là tiếng Anh; không cần kiểm tra ICE (chậm, cần quyền admin trên một số máy) -->
     <SuppressValidation>true</SuppressValidation>
+    <EnableDefaultItems>false</EnableDefaultItems>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Chỉ Package.wxs: thư mục Exe là bộ cài .exe riêng, không gộp vào .msi -->
+    <Compile Include="Package.wxs" />
     <PackageReference Include="WixToolset.Firewall.wixext" Version="5.0.2" />
     <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
   </ItemGroup>
 
 </Project>

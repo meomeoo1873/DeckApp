@@ -25,3 +25,5 @@ phone/android/key.properties
 # Bộ cài Windows (WiX)
 Installer/bin/
 Installer/obj/
+Installer/Exe/bin/
+Installer/Exe/obj/

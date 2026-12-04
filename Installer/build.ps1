@@ -1,4 +1,4 @@
-﻿# Tạo bộ cài Windows: D:\DeckApp\dist\DeckApp-Setup-<phiên bản>.msi (phiên bản lấy từ <Version> trong Agent\Agent.csproj)
+﻿# Tạo bộ cài Windows: D:\DeckApp\dist\DeckApp-Setup-<phiên bản>.exe và .msi (phiên bản lấy từ <Version> trong Agent\Agent.csproj)
 # Chạy: powershell -ExecutionPolicy Bypass -File D:\DeckApp\Installer\build.ps1
 # Mọi file tạm và gói NuGet để ở D:\DeckApp\.build (ổ C gần đầy).
 $ErrorActionPreference = 'Stop'
@@ -20,7 +20,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Publish DeckAgent lỗi' }
 dotnet build (Join-Path $PSScriptRoot 'DeckApp.Installer.wixproj') -c Release -p:DeckVersion=$version
 if ($LASTEXITCODE -ne 0) { throw 'Đóng gói .msi lỗi' }
 
+dotnet build (Join-Path $PSScriptRoot 'Exe\DeckApp.Setup.wixproj') -c Release -p:DeckVersion=$version
+if ($LASTEXITCODE -ne 0) { throw 'Đóng gói .exe lỗi' }
+
 New-Item -ItemType Directory -Force $dist | Out-Null
 $msi = Join-Path $dist "DeckApp-Setup-$version.msi"
+$exe = Join-Path $dist "DeckApp-Setup-$version.exe"
 Copy-Item (Join-Path $PSScriptRoot 'bin\Release\DeckApp-Setup.msi') $msi -Force
-Write-Host "Xong: $msi"
+Copy-Item (Join-Path $PSScriptRoot 'Exe\bin\Release\DeckApp-Setup.exe') $exe -Force
+Write-Host "Xong: $exe"
+Write-Host "      $msi"

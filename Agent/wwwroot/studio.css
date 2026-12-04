@@ -38,10 +38,11 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .grow { flex: 1; min-height: 24px; }
 .row-between { display: flex; justify-content: space-between; }
 
-#app { display: flex; flex-wrap: wrap; min-height: 100vh; }
+#app { display: flex; min-height: 100vh; }
 
 /* ---------- cột trái ---------- */
-#side { flex: 1 0 232px; max-width: 260px; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: var(--side); box-shadow: var(--panel-shadow); }
+/* Thanh bên trái đứng yên, cao bằng cửa sổ; chỉ vùng nội dung bên phải cuộn. Nhiều trang quá thì tự cuộn bên trong. */
+#side { flex: 1 0 232px; max-width: 260px; position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: var(--side); box-shadow: var(--panel-shadow); }
 .brand { padding: 2px 8px 14px; font-size: 16px; font-weight: 700; }
 .brand span { font-weight: 500; color: var(--muted); }
 #side h2 { margin: 14px 8px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -49,6 +50,15 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .side-btn:hover { background: var(--raised); }
 .side-btn[aria-pressed="true"] { background: var(--hover); color: var(--accent); }
 .side-btn.ghost { color: var(--muted); justify-content: flex-start; }
+#nav-look, #nav-connect { justify-content: flex-start; }
+/* Công tắc bật/tắt trong thanh bên (Khởi động cùng Windows) */
+.side-switch { justify-content: flex-start; cursor: pointer; }
+.side-switch span { flex: 1; }
+.side-switch input { appearance: none; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 99px; background: var(--line2); position: relative; cursor: pointer; transition: background .15s; }
+.side-switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.side-switch input:checked { background: var(--accent); }
+.side-switch input:checked::after { transform: translateX(14px); }
+.side-switch input:disabled { opacity: .5; cursor: default; }
 .side-btn .meta { font-size: 11px; font-weight: 500; color: var(--muted); }
 /* Các bước macro và ô tích trang con */
 .macro-step { display: grid; grid-template-columns: 18px 1fr; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
@@ -93,7 +103,8 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .small-btn { height: 32px; padding: 0 12px; font-size: 12px; }
 .hint { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
 
-.stage { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+/* Cột thuộc tính luôn ở bên phải (không rớt xuống dưới thư viện khi cửa sổ hẹp) */
+.stage { display: flex; gap: 16px; align-items: flex-start; }
 .stage-left { flex: 999 1 724px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .preview-bar { display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 99px; background: var(--raised); }
@@ -148,7 +159,8 @@ html[data-look="hud"] .panel { position: relative; }
 html[data-look="hud"] .panel::before, html[data-look="hud"] .panel::after { content: ''; position: absolute; width: 12px; height: 12px; border: 0 solid var(--accent); pointer-events: none; }
 html[data-look="hud"] .panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
 html[data-look="hud"] .panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
-#inspector { flex: 1 1 250px; max-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+/* Dính ở mép trên khi cuộn trang; dài hơn màn hình thì tự cuộn bên trong */
+#inspector { flex: 0 0 280px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
 #inspector h3 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 #inspector .head { display: flex; align-items: center; gap: 10px; }
 #inspector .head svg { width: 22px; height: 22px; color: var(--muted); }
@@ -170,7 +182,6 @@ code.input { display: flex; align-items: center; }
 .presets button small { font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .presets button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .sep { height: 1px; background: var(--line); }
-pre.json { margin: 0; max-height: 240px; overflow: auto; padding: 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font: 11px/1.5 ui-monospace, Consolas, monospace; color: var(--text); }
 
 /* ---------- thư viện ---------- */
 .library { display: flex; flex-direction: column; gap: 10px; }
@@ -182,7 +193,6 @@ pre.json { margin: 0; max-height: 240px; overflow: auto; padding: 10px; border-r
 .lib-item svg { width: 20px; height: 20px; color: var(--muted); }
 .lib-item b { display: block; font-size: 13px; }
 .lib-item small { font-size: 11px; color: var(--muted); }
-.lib-item small.ready { color: var(--ok); }
 
 /* ---------- giao diện ---------- */
 #look { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
