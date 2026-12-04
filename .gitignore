@@ -27,3 +27,12 @@ Installer/bin/
 Installer/obj/
 Installer/Exe/bin/
 Installer/Exe/obj/
+
+# Chỉ để trên máy, không đưa lên GitHub: tài liệu bàn giao (có thông tin cá nhân),
+# ảnh chụp thử (có mã ghép đôi), mockup và icon nháp cũ, ghi chú review giao diện
+PROJECT_CONTEXT.md
+design-preview/
+design/
+hwmon/
+v2/
+.unslop-anything/
