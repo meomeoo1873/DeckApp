@@ -1,12 +1,28 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../connection.dart';
 import '../deck_grid.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../util.dart';
+
+const _batteryChannel = MethodChannel('deckapp/battery'); // MainActivity.kt trả về % pin
+
+/// Pin dưới mức này (và không cắm sạc) thì thanh trên cùng đổi màu cảnh báo.
+const lowBattery = 20;
+
+const _batteryBars = [
+  Icons.battery_0_bar_rounded, Icons.battery_1_bar_rounded, Icons.battery_2_bar_rounded,
+  Icons.battery_3_bar_rounded, Icons.battery_4_bar_rounded, Icons.battery_5_bar_rounded,
+  Icons.battery_6_bar_rounded, Icons.battery_full_rounded,
+];
+
+/// Biểu tượng pin theo %: đang sạc thì hình tia sét, còn lại số vạch tăng dần tới đầy.
+IconData batteryIcon(int level, bool charging) =>
+    charging ? Icons.battery_charging_full_rounded : _batteryBars[clampI(level * 7 ~/ 100, 0, 7)];
 
 /// Màn hình chính: thanh trạng thái ở trên, các trang vuốt ngang, chấm trang ở dưới.
 class DeckScreen extends StatefulWidget {
@@ -23,10 +39,23 @@ class _DeckScreenState extends State<DeckScreen> {
   final PageController _pc = PageController();
   int _page = 0;
 
+  ({int level, bool charging})? _battery; // null: máy không báo pin
+
   @override
   void initState() {
     super.initState();
     _clock; // khởi động đồng hồ
+    _readBattery();
+  }
+
+  Future<void> _readBattery() async {
+    try {
+      final m = await _batteryChannel.invokeMapMethod<String, Object>('get');
+      if (!mounted) return;
+      setState(() => _battery = m == null ? null : (level: m['level'] as int, charging: m['charging'] as bool));
+    } on PlatformException {
+      // Không đọc được pin thì thôi không hiện, app vẫn chạy bình thường.
+    }
   }
 
   @override
@@ -36,11 +65,35 @@ class _DeckScreenState extends State<DeckScreen> {
     super.dispose();
   }
 
-  // Đồng hồ trên thanh trạng thái: vẽ lại mỗi 10 giây là đủ (chỉ hiện giờ:phút).
+  // Đồng hồ trên thanh trạng thái: vẽ lại mỗi 10 giây là đủ (chỉ hiện giờ:phút); đọc lại pin cùng lúc.
   late final Timer _clock = Timer.periodic(
     const Duration(seconds: 10),
-    (_) => setState(() {}),
+    (_) {
+      setState(() {});
+      _readBattery();
+    },
   );
+
+  /// Pin điện thoại: app toàn màn hình che thanh trạng thái của Android nên tự hiện ở đây.
+  Widget _batteryInfo(({int level, bool charging}) b) {
+    final t = widget.t;
+    final low = !b.charging && b.level <= lowBattery;
+    final color = low ? t.hot : (b.charging ? t.ok : t.muted);
+    return Semantics(
+      label: 'Pin điện thoại ${b.level}%${b.charging ? ', đang sạc' : low ? ', pin yếu' : ''}',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Icon(batteryIcon(b.level, b.charging), size: 18, color: color),
+          const SizedBox(width: 2),
+          Text(
+            '${b.level}%',
+            style: t.ts(13, w: low ? FontWeight.w700 : FontWeight.w600, color: low ? t.hot : null, tabular: true),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// Thanh trạng thái phía trên: giờ, ngày, máy tính đang nối, đổi theme, ngắt kết nối.
   Widget _header() {
@@ -61,6 +114,7 @@ class _DeckScreenState extends State<DeckScreen> {
           const SizedBox(width: 10),
           Text(date, style: t.ts(13, color: t.muted)),
           const Spacer(),
+          if (_battery case final b?) ...[_batteryInfo(b), const SizedBox(width: 16)],
           Semantics(
             label: 'Đã kết nối với $pc${conn.viaUsb ? ' qua cáp USB' : ' qua Wi-Fi'}',
             excludeSemantics: true,
