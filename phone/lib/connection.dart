@@ -55,7 +55,7 @@ class Connection extends ChangeNotifier {
   String machine = ''; // tên máy tính, nhận trong tin "welcome"
 
   bool get viaUsb => ip == usbHost;
-  /// Mục "appearance" trong layout (theme, font, bg, bar), chọn trong Studio. Nhớ lại để lần mở sau hiện đúng ngay.
+  /// Mục "appearance" trong layout (theme, font, bg, bar, screen), chọn trong Studio. Nhớ lại để lần mở sau hiện đúng ngay.
   Map<String, String> look = const {};
   bool autoConnect = false;
 

@@ -5,29 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeckApp Studio</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- 4 bộ font chọn trong Cài đặt › Giao diện (đều có dấu tiếng Việt) -->
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&family=Nunito:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="studio.css">
 </head>
 <body>
 <div id="app">
   <aside id="side" aria-label="Thiết bị và trang">
     <div class="brand">DeckApp <span>Studio</span></div>
-
-    <h2>Thiết bị</h2>
     <div id="devices"></div>
 
     <h2 class="row-between"><span>Trang</span><span id="page-count"></span></h2>
     <div id="pages"></div>
-    <button type="button" class="side-btn ghost" id="add-page">+ Trang mới</button>
+    <button type="button" class="side-btn ghost" id="add-page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Trang mới
+    </button>
 
     <div class="grow"></div>
-    <h2>Cài đặt</h2>
     <button type="button" class="side-btn" id="nav-look" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 21 11c0-4.4-4-8-9-8zM7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01"/></svg>
-      Giao diện
+      Giao diện điện thoại
     </button>
     <button type="button" class="side-btn" id="nav-connect" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 20h.01"/></svg>
@@ -49,18 +45,18 @@
         <label for="page-title" class="sr-only">Tên trang</label>
         <input id="page-title" type="text" maxlength="20" autocomplete="off">
         <span id="sync" role="status"></span>
-        <button type="button" class="btn" id="undo">Hoàn tác</button>
-        <button type="button" class="btn danger" id="del-page">Xóa trang</button>
+        <button type="button" class="tbtn" id="undo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+          Hoàn tác
+        </button>
+        <button type="button" class="tbtn" id="page-more" aria-haspopup="menu" aria-label="Thêm thao tác cho trang" title="Đổi tên, xóa trang">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+        </button>
       </div>
-      <p class="hint">Bấm một mục trong thư viện bên dưới để thêm vào ô trống đầu tiên. Kéo ô trên điện thoại để di chuyển, kéo góc dưới bên phải để đổi cỡ, bấm vào ô để chỉnh. Phím mũi tên di chuyển, Shift + mũi tên đổi cỡ, Delete xóa. Thay đổi tự lưu và gửi sang điện thoại.</p>
 
-      <div class="stage">
-        <div class="stage-left">
-          <div class="preview-bar">
-            <span class="muted">Xem trước</span>
-            <span id="look-name"></span>
-            <button type="button" class="btn small-btn" id="go-look">Đổi giao diện</button>
-          </div>
+      <!-- Bàn làm việc: khung điện thoại phóng to theo chỗ trống -->
+      <div id="stage">
+        <div id="stage-fit">
           <div class="frame-wrap" id="frame">
             <div class="bezel">
               <div id="screen" class="screen">
@@ -70,29 +66,21 @@
               </div>
             </div>
           </div>
-          <span class="muted small" id="grid-note"></span>
-
-          <section class="panel library" aria-label="Thư viện">
-            <div class="lib-top">
-              <div id="lib-tabs" class="seg" role="group" aria-label="Loại"></div>
-              <label for="lib-search" class="sr-only">Tìm trong thư viện</label>
-              <input id="lib-search" type="search" placeholder="Tìm" autocomplete="off">
-              <span id="lib-count" class="muted small"></span>
-            </div>
-            <div id="lib-grid" class="lib-grid"></div>
-          </section>
         </div>
-
-        <!-- Cột thuộc tính đứng yên khi cuộn xuống thư viện -->
-        <section id="inspector" class="panel" aria-label="Thuộc tính"></section>
+        <div class="under">
+          <span id="grid-note"></span>
+          <span class="under-sep" aria-hidden="true"></span>
+          <span id="look-name"></span>
+          <button type="button" class="link-btn" id="go-look">Đổi giao diện</button>
+        </div>
       </div>
     </section>
 
     <section id="look" hidden aria-labelledby="look-h">
       <div class="look-head">
         <div>
-          <h1 id="look-h">Giao diện</h1>
-          <p class="hint">Áp dụng cho điện thoại và Studio. Bấm là đổi ngay, tự lưu và gửi sang điện thoại.</p>
+          <h1 id="look-h">Giao diện điện thoại</h1>
+          <p class="hint">Bấm là đổi ngay, tự lưu và gửi sang điện thoại. Studio giữ nguyên màu của nó.</p>
         </div>
         <button type="button" class="btn" id="look-reset">Khôi phục mặc định</button>
       </div>
@@ -102,8 +90,21 @@
 
     <section id="connect" hidden></section>
   </main>
+
+  <aside id="right" aria-label="Thêm và chỉnh ô">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-lib" aria-controls="pane-lib">Thêm vào trang</button>
+      <button type="button" role="tab" id="tab-props" aria-controls="inspector">Thuộc tính</button>
+    </div>
+    <div class="pane" id="pane-lib" role="tabpanel" aria-labelledby="tab-lib">
+      <label for="lib-search" class="sr-only">Tìm phím hoặc widget</label>
+      <input id="lib-search" type="search" placeholder="Tìm phím hoặc widget" autocomplete="off">
+      <div id="lib-grid"></div>
+    </div>
+    <div class="pane" id="inspector" role="tabpanel" aria-labelledby="tab-props" hidden></div>
+  </aside>
 </div>
-<!-- Menu chuột phải (hoặc phím Menu / Shift + F10) trên một trang ở cột trái -->
+<!-- Menu của trang: chuột phải (hoặc phím Menu / Shift + F10) trên một trang ở cột trái, hoặc nút ⋯ trên thanh trên -->
 <div id="page-menu" class="ctx-menu" role="menu" aria-label="Trang" hidden>
   <button type="button" role="menuitem" data-act="rename">Đổi tên</button>
   <button type="button" role="menuitem" data-act="delete" class="danger">Xóa trang</button>

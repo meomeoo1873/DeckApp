@@ -100,8 +100,13 @@
     arc: { name: 'Cung đồng hồ', desc: 'Cung 3/4 như kim đồng hồ' },
     ticks: { name: 'Vạch chia', desc: 'Nhiều vạch mảnh' }
   };
-  const DEF_LOOK = { theme: 'glass', font: 'A', bg: 'graphite', bar: 'smooth' };
-  const LOOK_SETS = { theme: LOOKS, font: FONTS, bg: BGS, bar: BARS };
+  // Màn hình điện thoại: app tự giữ sáng (chỉ lúc app đang mở và đã ghép đôi với máy tính).
+  const SCREENS = {
+    auto: { name: 'Theo cài đặt máy', desc: 'Tự tắt sau thời gian chờ của điện thoại', icon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z' },
+    on: { name: 'Luôn sáng', desc: 'Không tự tắt khi DeckApp đang mở', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4' }
+  };
+  const DEF_LOOK = { theme: 'glass', font: 'A', bg: 'graphite', bar: 'smooth', screen: 'auto' };
+  const LOOK_SETS = { theme: LOOKS, font: FONTS, bg: BGS, bar: BARS, screen: SCREENS };
 
   /// Giao diện đang chọn; giá trị lạ trong layout.json thì về mặc định.
   function look() {
@@ -110,7 +115,7 @@
     return r;
   }
 
-  /// Nền màn hình. s là tỉ lệ so với điện thoại thật (xem trước 0.6, ảnh nhỏ 0.1, cả Studio 1.6).
+  /// Nền màn hình. s là tỉ lệ so với điện thoại thật (xem trước 0.6, ảnh nhỏ 0.1).
   function lookBg(theme, bgKey, s) {
     const L = LOOKS[theme], B = BGS[bgKey], px = (v) => Math.round(v * s) + 'px';
     if (L.own) return L.own;
@@ -119,12 +124,9 @@
     return `radial-gradient(${px(620)} ${px(420)} at 10% 6%, ${B.a}, transparent 70%), radial-gradient(${px(760)} ${px(520)} at 98% 104%, ${B.b}, transparent 70%), ${B.base}`;
   }
 
+  // Chỉ font của khung điện thoại đổi theo Giao diện; vỏ Studio giữ màu và font riêng.
   function applyLook() {
-    const a = look(), h = document.documentElement;
-    h.dataset.look = a.theme;
-    h.dataset.font = a.font;
-    if (LOOKS[a.theme].own) h.style.removeProperty('--app-bg');
-    else h.style.setProperty('--app-bg', lookBg(a.theme, a.bg, 1.6));
+    document.documentElement.dataset.font = look().font;
   }
 
   function setLook(k, v) {
@@ -181,7 +183,7 @@
   // ---------- trạng thái ----------
   const st = {
     layout: null, pageIdx: 0, sel: null,
-    lib: 'key', q: '', pane: null, hist: [], saving: false, savedAt: '', saveError: '',
+    tab: 'lib', q: '', pane: null, hist: [], saving: false, savedAt: '', saveError: '',
     lastSaved: '', status: null, conn: 'ok', focusId: null
   };
   let seq = 0;
@@ -349,9 +351,10 @@
     const scale = btn.getBoundingClientRect().width / btn.offsetWidth || 1;
     drag = { id, mode: btn.dataset.act === 'grip' ? 'size' : 'move', sx: e.clientX, sy: e.clientY, o: { x: w.x, y: w.y, w: w.w, h: w.h }, scale, ghost: null, min: cat(w.kind).min };
     st.sel = id;
+    st.tab = 'props';
     st.focusId = id;
     renderGrid();
-    renderInspector();
+    renderRight();
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
@@ -409,6 +412,7 @@
     if (!dir) return;
     e.preventDefault();
     st.sel = id;
+    st.tab = 'props';
     const c = e.shiftKey ? { x: w.x, y: w.y, w: w.w + dir[0], h: w.h + dir[1] } : { x: w.x + dir[0], y: w.y + dir[1], w: w.w, h: w.h };
     const min = cat(w.kind).min;
     if (c.w < min[0] || c.h < min[1]) { toast('Đây là cỡ nhỏ nhất'); renderInspector(); return; }
@@ -434,6 +438,10 @@
     const grid = $('grid');
     grid.style.backgroundImage = `linear-gradient(to right, ${T.grid} 1px, transparent 1px), linear-gradient(to bottom, ${T.grid} 1px, transparent 1px)`;
     grid.style.backgroundSize = `${g.cw}px ${g.ch}px`;
+    if (!p.widgets.length) {
+      grid.innerHTML = `<p class="grid-empty" style="color:${T.muted}">Trang trống. Chọn một mục ở cột "Thêm vào trang" bên phải.</p>`;
+      return;
+    }
     grid.innerHTML = p.widgets.map((w) => {
       const c = cat(w.kind), key = c.type === 'key', sel = w._id === st.sel;
       const pw = w.w * g.cw - 6, ph = w.h * g.ch - 6;
@@ -479,7 +487,19 @@
       `<i style="width:${i === st.pageIdx ? 15 : 5}px;background:${i === st.pageIdx ? T.accent : T.dot}"></i>`).join('');
     $('look-name').textContent = T.name + ' · ' + FONTS[a.font].name + (T.own ? '' : ' · ' + BGS[a.bg].name) + ' · ' + BARS[a.bar].name;
     const p = page();
-    $('grid-note').textContent = `Lưới ${p.cols} × ${p.rows} ô · chấm dưới cùng là các trang, trên điện thoại vuốt ngang để đổi trang`;
+    $('grid-note').textContent = `Trang ${st.pageIdx + 1} / ${st.layout.pages.length} · lưới ${p.cols} × ${p.rows}`;
+  }
+
+  /// Khung điện thoại vẽ ở cỡ gốc 724px; phóng theo chỗ trống (bàn làm việc: tối đa 1.8 lần, trang Giao diện: tối đa 1.2 lần).
+  function fitFrame() {
+    const frame = $('frame'), bezel = frame.firstElementChild, box = frame.parentNode;
+    if (!box || !box.clientWidth) return;
+    const w = bezel.offsetWidth, h = bezel.offsetHeight, inLook = box.id === 'look-preview';
+    const availH = inLook ? 420 : $('stage').clientHeight - 48 - $('stage').querySelector('.under').offsetHeight - 14;
+    const z = Math.max(0.35, Math.min(box.clientWidth / w, availH / h, inLook ? 1.2 : 1.8));
+    frame.style.setProperty('--zoom', z.toFixed(3));
+    frame.style.width = Math.floor(w * z) + 'px';
+    frame.style.height = Math.floor(h * z) + 'px';
   }
 
   // Trạng thái được hỏi lại mỗi 2 giây: chỉ thay HTML khi nội dung đổi, kẻo nút đang bấm/đang chọn bị thay mới.
@@ -499,7 +519,7 @@
     const phones = st.status ? st.status.phones : [];
     let dev =
       `<div class="device">${svg('M3 7h18v10H3zM18.5 12h.01')}<span><b>Điện thoại Android</b>` +
-      `<small style="color:${phones.length ? 'var(--ok)' : 'var(--muted)'}">${phones.length ? 'Đã kết nối · ' + esc(phones.map(phoneLabel).join(', ')) : 'Chưa kết nối'}</small></span></div>`;
+      `<small>${phones.length ? 'Đã kết nối ' + esc(phones.map(phoneLabel).join(', ')) : 'Chưa kết nối'}</small></span></div>`;
     if (st.status && st.status.cpuTemp && !st.status.cpuTemp.ok) {
       dev += `<button type="button" class="side-btn" data-goto="connect" style="color:var(--warn);font-weight:500;justify-content:flex-start">${svg('M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z')}Nhiệt độ CPU chưa bật · xem cách bật</button>`;
     }
@@ -534,7 +554,8 @@
       }).join('')) +
       sec('Nền', own ? 'theme ' + L.name + ' có nền riêng, mục này dùng cho Liquid glass, Đồng hồ đo đặc và HUD mảnh' : 'dùng cho Liquid glass, Đồng hồ đo đặc và HUD mảnh',
         Object.keys(BGS).map((k) => opt('bg', k, swatch(k), BGS[k].name, '', own)).join('')) +
-      sec('Thanh', 'cho RAM và ổ đĩa; CPU, GPU dùng thanh trơn khi chọn vòng hoặc cung', Object.keys(BARS).map((k) => opt('bar', k, demo(k), BARS[k].name, BARS[k].desc)).join('')));
+      sec('Thanh', 'cho RAM và ổ đĩa; CPU, GPU dùng thanh trơn khi chọn vòng hoặc cung', Object.keys(BARS).map((k) => opt('bar', k, demo(k), BARS[k].name, BARS[k].desc)).join('')) +
+      sec('Màn hình điện thoại', 'luôn sáng thì nên cắm sạc', Object.keys(SCREENS).map((k) => opt('screen', k, svg(SCREENS[k].icon), SCREENS[k].name, SCREENS[k].desc)).join('')));
   }
 
   function renderSync() {
@@ -547,7 +568,6 @@
   function renderTop() {
     const t = $('page-title');
     if (document.activeElement !== t) t.value = page().name || '';
-    $('del-page').disabled = st.layout.pages.length <= 1;
     renderSync();
   }
 
@@ -665,7 +685,7 @@
     let html = '';
     if (w) {
       const c = cat(w.kind), key = c.type === 'key';
-      html += `<div class="head">${svg(c.icon)}<span><b>${esc(w.label || c.name)}</b><small class="muted">${key ? 'Phím' : 'Widget'} · kind "${esc(w.kind)}"</small></span></div>`;
+      html += `<div class="head">${svg(c.icon)}<span><b>${esc(w.label || c.name)}</b><small class="muted">${key ? 'Phím' : 'Widget'}</small></span></div>`;
       if (!c.ready) html += '<p class="note-warn">Điện thoại bản hiện tại chưa vẽ được mục này, sẽ hiện thẻ "chưa được hỗ trợ". Layout vẫn lưu bình thường.</p>';
       if (key) {
         html += `<div class="field"><label for="key-label">Nhãn trên phím</label><input id="key-label" maxlength="18" value="${esc(w.label || '')}" placeholder="${esc(c.name)}"></div>`;
@@ -685,6 +705,8 @@
         html += '<div class="presets">' + sizes.map(([n, sw, sh]) =>
           `<button type="button" data-size="${sw}x${sh}" aria-pressed="${w.w === sw && w.h === sh}" aria-label="Cỡ ${n}, ${sw} nhân ${sh}">${n}<small>${sw}×${sh}</small></button>`).join('') + '</div>';
       }
+      html += '<div class="keys-help"><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> di chuyển · <kbd>Shift</kbd> + mũi tên đổi cỡ<br>' +
+        '<kbd>Delete</kbd> xóa · <kbd>Esc</kbd> bỏ chọn · kéo góc dưới phải của ô để đổi cỡ</div>';
       html += '<button type="button" class="btn danger" data-act="remove">Xóa khỏi trang</button>';
     } else {
       const used = p.widgets.reduce((a, x) => a + x.w * x.h, 0), total = p.cols * p.rows;
@@ -710,17 +732,40 @@
     if (again) again.focus();
   }
 
+  // Thư viện chia theo việc người dùng muốn làm, phím và widget lẫn với nhau.
+  const LIB_GROUPS = [
+    ['Chỉ số máy', ['clock', 'cpu', 'gpu', 'ram', 'disks', 'net', 'temps']],
+    ['Âm thanh', ['key.mic', 'key.deafen', 'key.output', 'key.speaker']],
+    ['Nhạc', ['key.media', 'media', 'nowplaying', 'playlist', 'lyrics']],
+    ['Mở nhanh', ['key.app', 'key.web', 'key.folder', 'key.keyfolder']],
+    ['Gõ phím', ['key.hotkey', 'key.text', 'key.macro', 'key.shot']],
+    ['OBS', ['obs.rec', 'obs.pause', 'obs.live', 'obs.scene', 'obs.audio', 'obs.source', 'obs.shot', 'obs.replay', 'obs.vcam']],
+    ['Discord', ['discord.voice', 'discord.servers', 'discord.notes']]
+  ];
+  // Trong nhóm OBS / Discord bỏ chữ "OBS: " ở đầu tên cho gọn.
+  console.assert(Object.keys(CATALOG).every((k) => LIB_GROUPS.some(([, ks]) => ks.includes(k))), 'Có mục trong CATALOG chưa nằm trong nhóm thư viện nào');
+  const libName = (c) => { const n = c.name.replace(/^(OBS|Discord): /, ''); return n[0].toUpperCase() + n.slice(1); };
+
   function renderLib() {
-    $('lib-tabs').innerHTML = [['key', 'Phím'], ['widget', 'Widget']].map(([k, n]) =>
-      `<button type="button" data-lib="${k}" aria-pressed="${st.lib === k}">${n}</button>`).join('');
     const q = st.q.trim().toLowerCase();
-    const items = Object.keys(CATALOG).filter((k) => CATALOG[k].type === st.lib && (!q || CATALOG[k].name.toLowerCase().includes(q)));
-    $('lib-count').textContent = items.length + ' mục';
-    $('lib-grid').innerHTML = items.length ? items.map((k) => {
-      const c = CATALOG[k];
-      return `<button type="button" class="lib-item" data-add="${k}" aria-label="Thêm ${esc(c.name)}">${svg(c.icon)}<span><b>${esc(c.name)}</b>` +
-        `<small>${c.def[0]}×${c.def[1]}${c.ready ? '' : ' · sắp có'}</small></span></button>`;
-    }).join('') : `<p class="muted small" style="margin:0">Không có mục nào khớp "${esc(st.q)}".</p>`;
+    const html = LIB_GROUPS.map(([g, kinds]) => {
+      const hit = kinds.filter((k) => CATALOG[k] && (!q || g.toLowerCase().includes(q) || CATALOG[k].name.toLowerCase().includes(q)));
+      return hit.length ? `<div class="lib-group">${g}</div>` + hit.map((k) => {
+        const c = CATALOG[k];
+        return `<button type="button" class="lib-item" data-add="${k}" aria-label="Thêm ${esc(c.name)}">${svg(c.icon)}<span>${esc(libName(c))}</span>${c.ready ? '' : '<small>sắp có</small>'}</button>`;
+      }).join('') : '';
+    }).join('');
+    $('lib-grid').innerHTML = html || `<p class="muted small" style="margin:12px 8px">Không có mục nào khớp "${esc(st.q)}".</p>`;
+  }
+
+  /// Cột phải: thẻ "Thêm vào trang" (thư viện) hoặc "Thuộc tính" (ô đang chọn, không chọn thì là cài đặt của trang).
+  function renderRight() {
+    const props = st.tab === 'props';
+    $('tab-lib').setAttribute('aria-selected', String(!props));
+    $('tab-props').setAttribute('aria-selected', String(props));
+    $('pane-lib').hidden = props;
+    $('inspector').hidden = !props;
+    renderInspector();
   }
 
   const USB_STATE = {
@@ -742,7 +787,7 @@
       ? '<ul class="ip-list">' + u.devices.map((d) =>
           `<li><b>${esc(d.serial)}</b> <span class="${d.forwarded ? 'tone-ok' : 'tone-warn'}">${esc(d.forwarded ? USB_STATE.device : USB_STATE[d.state] || d.state)}</span></li>`).join('') + '</ul>'
       : note('Chưa thấy điện thoại nào. Cắm cáp và bật Gỡ lỗi USB trên điện thoại.');
-    return list + note('Trên điện thoại chọn tab "Cáp USB" rồi nhập mã ghép đôi (chỉ lần đầu). adb: ' + esc(u.adb));
+    return list + note('Trên điện thoại chọn tab "Cáp USB" rồi nhập mã ghép đôi (chỉ lần đầu).');
   }
 
   /// Hướng dẫn bật nhiệt độ CPU theo đúng bước còn thiếu trên máy này.
@@ -823,7 +868,7 @@
   }
 
   // Kết nối qua cáp đi vào 127.0.0.1 của máy tính.
-  const phoneLabel = (ip) => (/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(ip) ? 'qua cáp USB' : ip);
+  const phoneLabel = (ip) => (/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(ip) ? 'qua cáp USB' : 'qua Wi‑Fi · ' + ip.replace(/^::ffff:/, ''));
 
   function renderConnect() {
     const s = st.status;
@@ -833,7 +878,7 @@
       note('Điện thoại và máy tính dùng chung Wi‑Fi. Trong app DeckApp, nhập một IP bên dưới và mã ghép đôi. Sai 5 lần thì IP đó bị khóa 1 phút.') +
       `<span class="code">${esc(s.code.slice(0, 3) + ' ' + s.code.slice(3))}</span>` +
       '<ul class="ip-list">' + s.ips.map((x) => `<li><b>${esc(x.ip)}</b> <span class="muted">(${esc(x.nic)})</span></li>`).join('') + '</ul>' +
-      note(`Cổng ${s.port}. Bộ cài đã mở sẵn tường lửa cho cổng này (chạy bằng dotnet run thì xem lệnh trong README.md).`) + '</div>' +
+      note(`Cổng ${s.port}. Bộ cài đã mở sẵn tường lửa cho cổng này.`) + '</div>' +
       '<div class="panel"><h2>Đang kết nối</h2>' + stateLine(s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>') + '</div>' +
       '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
       '<div class="panel" id="cpu-temp"><h2>Nhiệt độ CPU</h2>' + cpuTempHtml(s.cpuTemp) + '</div>' +
@@ -858,21 +903,22 @@
     $('editor').hidden = !!st.pane;
     $('connect').hidden = st.pane !== 'connect';
     $('look').hidden = st.pane !== 'look';
+    $('right').hidden = !!st.pane;
     applyLook();
     renderSide();
     renderBanner();
     if (st.pane === 'connect') { renderConnect(); return; }
     // Trang Giao diện mượn khung điện thoại của trình chỉnh trang để xem trước (chỉ xem, không kéo thả).
     const frame = $('frame'), inLook = st.pane === 'look';
-    if (inLook && frame.parentNode !== $('look-preview')) $('look-preview').appendChild(frame);
-    if (!inLook && frame.parentNode === $('look-preview')) document.querySelector('.preview-bar').after(frame);
+    (inLook ? $('look-preview') : $('stage-fit')).appendChild(frame);
     frame.inert = inLook;
-    if (inLook) { renderScreen(); renderGrid(); renderLook(); return; }
+    if (inLook) { renderScreen(); renderGrid(); renderLook(); fitFrame(); return; }
     renderTop();
     renderScreen();
     renderGrid();
-    renderInspector();
+    renderRight();
     renderLib();
+    fitFrame();
   }
 
   // ---------- sự kiện ----------
@@ -983,7 +1029,6 @@
     commit(() => { st.layout.pages.splice(i, 1); if (st.pageIdx >= i) st.pageIdx = Math.max(0, st.pageIdx - 1); st.sel = null; });
     toast('Đã xóa trang ' + name + '. Bấm Hoàn tác nếu nhầm.');
   }
-  $('del-page').addEventListener('click', () => deletePage(st.pageIdx));
 
   // Menu chuột phải trên một trang ở cột trái: Đổi tên, Xóa trang.
   const pageMenu = $('page-menu');
@@ -1058,10 +1103,36 @@
     commit(() => { delete st.layout.appearance; });
     toast('Đã về mặc định: Liquid glass, Be Vietnam Pro, Than chì, Thanh trơn');
   });
-  $('lib-tabs').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-lib]');
-    if (b) { st.lib = b.dataset.lib; renderLib(); }
+  $('tab-lib').addEventListener('click', () => { st.tab = 'lib'; renderRight(); });
+  $('tab-props').addEventListener('click', () => { st.tab = 'props'; renderRight(); });
+  // Nút ⋯ trên thanh trên: cùng menu với chuột phải ở cột trái, cho trang đang mở.
+  $('page-more').addEventListener('click', (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    openPageMenu(st.pageIdx, r.right - 168, r.bottom + 4);
   });
+  function deselect() {
+    if (!st.sel) return;
+    st.sel = null;
+    renderGrid();
+    renderInspector();
+  }
+  // Bấm chỗ trống quanh khung điện thoại hoặc ô lưới trống: bỏ chọn ô.
+  $('stage').addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.tile, .under')) deselect();
+  });
+  // Enter / Space trên một ô (bàn phím): chọn ô đó và mở Thuộc tính.
+  $('grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="tile"]');
+    if (!b || e.detail !== 0) return;
+    st.sel = b.closest('.tile').dataset.id; st.tab = 'props'; st.focusId = st.sel;
+    renderGrid(); renderRight();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || st.pane || !pageMenu.hidden || !st.sel) return;
+    if (e.target.closest('input, select, textarea')) return;
+    deselect();
+  });
+  new ResizeObserver(() => fitFrame()).observe($('main'));
   $('lib-search').addEventListener('input', (e) => { st.q = e.target.value; renderLib(); });
   $('lib-grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-add]');

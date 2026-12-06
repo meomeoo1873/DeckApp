@@ -168,14 +168,17 @@ class QueueItem {
 
 /// Hàng chờ của Spotify (chỉ có khi đã liên kết Spotify trong Studio).
 class QueueInfo {
-  const QueueInfo({this.linked = false, this.current, this.next = const []});
+  const QueueInfo({this.linked = false, this.current, this.next = const [], this.error = ''});
 
   final bool linked;
   final QueueItem? current;
   final List<QueueItem> next;
+  /// Agent chưa lấy được danh sách (ví dụ Spotify tạm chặn vì hỏi quá nhiều); rỗng là bình thường.
+  final String error;
 
   factory QueueInfo.fromJson(Map<String, dynamic> j) => QueueInfo(
         linked: true,
+        error: j['error'] is String ? j['error'] as String : '',
         current: QueueItem.fromJson(j['current']),
         next: [
           for (final e in (j['next'] is List ? j['next'] as List : const [])) ?QueueItem.fromJson(e),

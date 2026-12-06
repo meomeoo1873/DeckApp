@@ -8,7 +8,7 @@
     <RootNamespace>DeckAgent</RootNamespace>
     <AssemblyName>DeckAgent</AssemblyName>
     <!-- Phiên bản của cả DeckAgent và bộ cài .msi (build.ps1 đọc số này). Bản sau tăng lên 1.1, 1.2... -->
-    <Version>1.0</Version>
+    <Version>2.0</Version>
     <!-- Không gắn mã commit git vào số phiên bản hiện trong Properties của DeckAgent.exe -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Icon của DeckAgent.exe, tạo từ v3/A3-glass.svg -->

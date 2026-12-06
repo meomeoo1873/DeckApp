@@ -35,7 +35,7 @@ internal sealed class StudioWindow : Form
         _home = $"http://localhost:{DeckServer.Port}/";
         Text = "DeckApp Studio";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        BackColor = Color.FromArgb(17, 20, 33);
+        BackColor = Color.FromArgb(20, 21, 23); // cùng màu nền tối của Studio (--desk)
         MinimumSize = new Size(900, 600);
         LoadBounds();
 

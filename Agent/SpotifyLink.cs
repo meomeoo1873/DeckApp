@@ -22,6 +22,13 @@ public sealed class SpotifyLink
     private string _accessToken = "";
     private DateTime _accessExpires;
     private string _verifier = "", _state = "", _pendingClientId = "";
+    // Spotify trả 429 thì chặn cả app (mọi lệnh, kể cả âm lượng): không gọi gì tới hạn này, gọi tiếp thì bị chặn lâu hơn.
+    private DateTime _pausedUntil;
+    private string _queueTrack = "";
+    private DateTime _queueAt;
+    private bool _queueIsError; // QueueJson đang là câu báo lỗi, chưa phải danh sách thật
+    // Hàng chờ chỉ đổi khi sang bài khác hoặc người dùng thêm bài: hỏi 3 giây/lần thì Spotify chặn (429).
+    private static readonly TimeSpan QueueEvery = TimeSpan.FromSeconds(30);
 
     public SpotifyLink(AppConfig cfg) => _cfg = cfg;
 
@@ -140,17 +147,32 @@ public sealed class SpotifyLink
     /// <summary>Gọi Web API với access token hiện tại; 401 thì bỏ token để lần sau gia hạn.</summary>
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path)
     {
+        if (DateTime.UtcNow < _pausedUntil) return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
         using var req = new HttpRequestMessage(method, "https://api.spotify.com/v1/" + path);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
         var r = await Http.SendAsync(req);
         if (r.StatusCode == HttpStatusCode.Unauthorized) _accessToken = "";
+        if (r.StatusCode == HttpStatusCode.TooManyRequests) _pausedUntil = DateTime.UtcNow + RetryDelay(r.Headers.RetryAfter, DateTimeOffset.UtcNow);
         return r;
     }
+
+    /// <summary>Thời gian Spotify bảo chờ (header Retry-After); không có thì 30 giây.</summary>
+    public static TimeSpan RetryDelay(RetryConditionHeaderValue? h, DateTimeOffset now) =>
+        h?.Delta ?? (h?.Date is { } d && d > now ? d - now : TimeSpan.FromSeconds(30));
+
+    /// <summary>Có cần hỏi lại hàng chờ không: chưa có, vừa sang bài khác, hoặc đã quá 30 giây.</summary>
+    public static bool QueueDue(bool have, string track, string lastTrack, TimeSpan age) =>
+        !have || track != lastTrack || age >= QueueEvery;
 
     private async Task<JsonElement?> GetAsync(string path)
     {
         using var r = await SendAsync(HttpMethod.Get, path);
         if (r.StatusCode == HttpStatusCode.NoContent) return null; // không có thiết bị nào đang phát
+        if (r.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            Error = $"Spotify tạm chặn vì hỏi quá nhiều, tự thử lại lúc {_pausedUntil.ToLocalTime():HH:mm}";
+            return null;
+        }
         if (!r.IsSuccessStatusCode)
         {
             Error = $"Spotify API {(int)r.StatusCode} ở {path}";
@@ -166,12 +188,19 @@ public sealed class SpotifyLink
         Error = ""; // lỗi cũ (mất mạng thoáng qua...) tự mất; GetAsync bên dưới ghi lại nếu vẫn lỗi
 
         var player = await GetAsync("me/player");
+        if (player == null && Error.Length > 0) return KeepQueue();
         Volume = player is { } p && p.TryGetProperty("device", out var dev) &&
                  dev.TryGetProperty("volume_percent", out var v) && v.ValueKind == JsonValueKind.Number
             ? v.GetInt32()
             : null;
 
+        var track = player is { } p3 && p3.TryGetProperty("item", out var it) && it.ValueKind == JsonValueKind.Object &&
+                    it.TryGetProperty("uri", out var u) ? u.GetString() ?? "" : "";
+        if (!QueueDue(QueueJson.Length > 0 && !_queueIsError, track, _queueTrack, DateTime.UtcNow - _queueAt)) return false;
         var queue = await GetAsync("me/player/queue");
+        if (queue == null && Error.Length > 0) return KeepQueue();
+        _queueTrack = track;
+        _queueAt = DateTime.UtcNow;
         static object? Item(JsonElement e) =>
             e.ValueKind != JsonValueKind.Object ? null : new
             {
@@ -191,6 +220,21 @@ public sealed class SpotifyLink
                 ? list.EnumerateArray().Take(20).Select(Item).Where(x => x != null).ToList()
                 : [],
         });
+        _queueIsError = false;
+        if (json == QueueJson) return false;
+        QueueJson = json;
+        return true;
+    }
+
+    /// <summary>
+    /// Lỗi (kể cả 429): giữ danh sách đang hiện. Chưa có danh sách thì gửi câu báo lỗi,
+    /// để điện thoại không báo nhầm "chưa phát bài nào". Trả về true nếu có tin mới cần gửi.
+    /// </summary>
+    private bool KeepQueue()
+    {
+        if (QueueJson.Length > 0 && !_queueIsError) return false;
+        var json = JsonSerializer.Serialize(new { type = "queue", current = (object?)null, next = Array.Empty<object>(), error = Error });
+        _queueIsError = true;
         if (json == QueueJson) return false;
         QueueJson = json;
         return true;
@@ -224,6 +268,14 @@ public sealed class SpotifyLink
         System.Diagnostics.Debug.Assert(FindInQueue(["A", "B", "B"], "B") == 2, "trùng tên: lấy bài gần nhất");
         System.Diagnostics.Debug.Assert(FindInQueue(["A", "B"], "Z") == 0, "không có bài: 0");
         System.Diagnostics.Debug.Assert(FindInQueue([], "A") == 0, "hàng chờ rỗng: 0");
+        var now = DateTimeOffset.UtcNow;
+        System.Diagnostics.Debug.Assert(RetryDelay(new RetryConditionHeaderValue(TimeSpan.FromSeconds(120)), now) == TimeSpan.FromSeconds(120), "Retry-After số giây");
+        System.Diagnostics.Debug.Assert(RetryDelay(new RetryConditionHeaderValue(now.AddMinutes(5)), now) == TimeSpan.FromMinutes(5), "Retry-After ngày giờ");
+        System.Diagnostics.Debug.Assert(RetryDelay(null, now) == TimeSpan.FromSeconds(30), "không có Retry-After: 30 giây");
+        System.Diagnostics.Debug.Assert(QueueDue(false, "a", "a", TimeSpan.Zero), "chưa có hàng chờ: hỏi");
+        System.Diagnostics.Debug.Assert(QueueDue(true, "b", "a", TimeSpan.Zero), "đổi bài: hỏi ngay");
+        System.Diagnostics.Debug.Assert(!QueueDue(true, "a", "a", TimeSpan.FromSeconds(3)), "cùng bài, mới 3 giây: không hỏi");
+        System.Diagnostics.Debug.Assert(QueueDue(true, "a", "a", TimeSpan.FromSeconds(30)), "cùng bài, đủ 30 giây: hỏi");
     }
 
     /// <summary>

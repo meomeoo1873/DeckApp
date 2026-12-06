@@ -7,6 +7,8 @@ import 'screens/connect_screen.dart';
 import 'screens/deck_screen.dart';
 import 'theme.dart';
 
+const _screen = MethodChannel('deckapp/screen');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Font lấy từ assets/google_fonts, không tải qua mạng (lần đầu mở không có mạng vẫn đúng font).
@@ -21,6 +23,14 @@ Future<void> main() async {
 
   final conn = Connection();
   await conn.loadPrefs();
+  // "Màn hình điện thoại: Luôn sáng" trong Studio; bấm Ngắt kết nối thì màn hình lại tự tắt như thường.
+  bool? awake;
+  conn.addListener(() {
+    final on = conn.inSession && conn.look['screen'] == 'on';
+    if (on == awake) return;
+    awake = on;
+    _screen.invokeMethod('keepOn', on).catchError((_) => null);
+  });
   runApp(DeckApp(conn: conn));
 
   // Lần trước đã kết nối thành công thì tự kết nối lại.

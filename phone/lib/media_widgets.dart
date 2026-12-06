@@ -80,7 +80,10 @@ class QueueWidget extends StatelessWidget {
             textAlign: TextAlign.center, style: t.ts(14, color: t.muted, height: 1.4)),
       );
     } else if (queue.current == null && queue.next.isEmpty) {
-      body = Center(child: Text('Spotify chưa phát bài nào', style: t.ts(14, color: t.muted)));
+      body = Center(
+        child: Text(queue.error.isNotEmpty ? queue.error : 'Spotify chưa phát bài nào',
+            textAlign: TextAlign.center, style: t.ts(14, color: t.muted, height: 1.4)),
+      );
     } else {
       body = ListView(
         padding: EdgeInsets.zero,
