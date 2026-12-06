@@ -365,7 +365,7 @@ class MediaWidget extends StatelessWidget {
             t: t,
             value: v.toDouble(),
             max: 100,
-            color: t.accent2,
+            color: t.accent,
             label: 'Âm lượng Spotify',
             onCommit: (x) => onAction('media.volume', x.round()),
           ),

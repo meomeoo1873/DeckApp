@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -56,11 +58,15 @@ class KeyWidget extends StatelessWidget {
     this.label = '',
     this.where = '',
     this.target = '',
+    this.number,
   });
 
   final DeckTheme t;
   final Connection conn;
   final String kind, label, where, target;
+
+  /// Số thứ tự hiện thay icon (phím chuyển cảnh OBS: cảnh thứ mấy trên trang), null = dùng icon.
+  final int? number;
 
   Future<void> _pickOutput(BuildContext context) async {
     final id = await showDialog<String>(
@@ -169,7 +175,11 @@ class KeyWidget extends StatelessWidget {
         case 'obs.audio':
           final muted = o.muted[target] ?? false;
           active = o.muted.containsKey(target) && !muted;
-          if (muted) icon = Icons.volume_off_rounded;
+          if (target.toLowerCase().contains('mic')) {
+            icon = muted ? Icons.mic_off_rounded : Icons.mic_rounded;
+          } else if (muted) {
+            icon = Icons.volume_off_rounded;
+          }
           if (target.isNotEmpty) name = target;
         case 'obs.source':
           final on = o.sources[target];
@@ -184,8 +194,10 @@ class KeyWidget extends StatelessWidget {
       }
     }
     if (label.isNotEmpty) name = label;
-    final bg = hot ? t.hot : active ? t.accent : t.card;
-    final fg = hot ? Colors.white : active ? t.onAccent : t.text;
+    // Đang bật: nền phớt màu nhấn + vạch nhấn ở cạnh trên (không đổ đặc cả phím). Đang ghi/phát: đỏ đặc.
+    final bg = hot ? t.hot : active ? Color.alphaBlend(t.accent.withValues(alpha: 0.16), t.card) : t.card;
+    final fg = hot ? Colors.white : active ? t.accent : t.text;
+    final radius = BorderRadius.circular(clampD(t.radius * 0.85, 4, 20));
 
     return Semantics(
       button: true,
@@ -196,49 +208,50 @@ class KeyWidget extends StatelessWidget {
       value: sub,
       label: name,
       excludeSemantics: true,
+      // Cả ô là một phím, tên nằm trong phím; hình co theo cỡ phím.
       child: LayoutBuilder(builder: (context, c) {
-        // Nắp phím vuông, chừa chỗ cho tên ở dưới.
-        final cap = (c.maxHeight - 30).clamp(24.0, c.maxWidth * 0.8).toDouble();
-        return Column(
-          children: [
-            const Spacer(),
-            Material(
-              color: bg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(cap * 0.24),
-                side: BorderSide(color: hot || active ? bg : t.border),
-              ),
-              elevation: hot || active ? 0 : 3,
-              shadowColor: Colors.black54,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(cap * 0.24),
-                onTap: tap == null
-                    ? null
-                    : () {
-                        HapticFeedback.lightImpact();
-                        tap!();
-                      },
-                child: SizedBox(
-                  width: cap,
-                  height: cap,
-                  child: Center(
-                    child: image != null
-                        ? Image.memory(image, width: cap * 0.5, height: cap * 0.5, gaplessPlayback: true)
-                        : Icon(icon, size: cap * 0.32, color: fg),
+        final glyph = [c.maxHeight * 0.36, c.maxWidth * 0.36, 48.0].reduce(math.min);
+        return Material(
+          color: bg,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: hot ? bg : t.border)),
+          elevation: t.shadow != null && !hot && !active ? 1 : 0,
+          child: InkWell(
+            onTap: tap == null
+                ? null
+                : () {
+                    HapticFeedback.lightImpact();
+                    tap!();
+                  },
+            child: Stack(
+              fit: StackFit.expand, // nội dung chiếm cả phím thì icon + tên mới nằm giữa
+              children: [
+                if (active && !hot) Positioned(left: 0, right: 0, top: 0, height: 2.5, child: ColoredBox(color: t.accent)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (image != null)
+                        Image.memory(image, width: glyph * 1.15, height: glyph * 1.15, gaplessPlayback: true)
+                      else if (number != null)
+                        Text('$number', style: t.ts(glyph * 0.9, w: FontWeight.w700, color: fg, tabular: true, height: 1))
+                      else
+                        Icon(icon, size: glyph, color: fg),
+                      SizedBox(height: glyph * 0.22),
+                      Text(sub ?? name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.ts(13,
+                              w: hot || active ? FontWeight.w700 : FontWeight.w500,
+                              color: hot ? Colors.white : active ? t.text : t.muted,
+                              tabular: sub != null)),
+                    ],
                   ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(sub ?? name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.ts(13,
-                    w: hot || active ? FontWeight.w700 : FontWeight.w500,
-                    color: hot ? t.hot : active ? t.text : t.muted,
-                    tabular: sub != null)),
-            const Spacer(),
-          ],
+          ),
         );
       }),
     );

@@ -5,16 +5,43 @@ import 'deck_parts.dart';
 import 'models.dart';
 import 'theme.dart';
 
-/// Discord chưa sẵn sàng thì cả 3 ô đều hiện cùng một câu giải thích thay vì nội dung trống.
+/// Discord chưa sẵn sàng: câu giải thích (dòng đầu là trạng thái) thay cho nội dung trống.
 String? _notReady(DiscordInfo d) => switch (d.status) {
   'ready' => null,
   'need_setup' => 'Kết nối Discord trong Studio\n(Kết nối thiết bị › Discord)',
   'no_discord' => 'Discord chưa mở trên máy tính',
   'authorizing' => 'Bấm Authorize trong hộp hỏi của Discord trên máy tính',
-  'connecting' => 'Đang kết nối với Discord…',
+  'connecting' => 'Đang kết nối với Discord trên máy tính\nKết nối xong, kênh thoại và server hiện ở đây.',
   'error' => 'Chưa kết nối được Discord\n${d.error}',
   _ => 'Máy tính chưa gửi trạng thái Discord',
 };
+
+/// Thẻ chờ khi Discord chưa sẵn sàng (chỉ ô Discord to nhất trên trang hiện, xem PageGrid): dòng đầu là trạng thái,
+/// dòng sau là hướng dẫn; đang kết nối thì có dải chạy theo kiểu thanh đã chọn.
+Widget _waitCard(DeckTheme t, DiscordInfo d, String text) {
+  final lines = text.split('\n');
+  return DeckCard(
+    t: t,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(lines.first,
+              textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.ts(16, w: FontWeight.w700)),
+          if (lines.length > 1) ...[
+            const SizedBox(height: 6),
+            Text(lines.skip(1).join('\n'),
+                textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: t.ts(13, color: t.muted, height: 1.4)),
+          ],
+          if (d.status == 'connecting') ...[const SizedBox(height: 14), BusyBar(t: t)],
+        ],
+      ),
+    ),
+  );
+}
 
 Widget _message(DeckTheme t, String text) => Center(
   child: Text(
@@ -107,7 +134,7 @@ class DiscordVoiceWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = conn.discord;
     final wait = _notReady(d);
-    if (wait != null) return DeckCard(t: t, child: _message(t, wait));
+    if (wait != null) return _waitCard(t, d, wait);
 
     final secs = d.voiceId == null ? 0 : DateTime.now().millisecondsSinceEpoch ~/ 1000 - d.since;
     final time = '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
@@ -237,7 +264,7 @@ class DiscordServersWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = conn.discord;
     final wait = _notReady(d);
-    if (wait != null) return DeckCard(t: t, child: _message(t, wait));
+    if (wait != null) return _waitCard(t, d, wait);
 
     // Số thông báo gần đây của mỗi server, hiện thành chấm số trên biểu tượng.
     final counts = <String, int>{};
@@ -409,7 +436,7 @@ class _DiscordNotesWidgetState extends State<DiscordNotesWidget> {
   Widget build(BuildContext context) {
     final t = widget.t, d = widget.conn.discord;
     final wait = _notReady(d);
-    if (wait != null) return DeckCard(t: t, child: _message(t, wait));
+    if (wait != null) return _waitCard(t, d, wait);
 
     final notes = _all ? d.notes : d.notes.where((n) => n.guildId == d.guildId).toList();
     Widget tab(String label, bool all) => Semantics(

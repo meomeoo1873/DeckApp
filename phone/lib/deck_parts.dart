@@ -73,7 +73,7 @@ class BigValue extends StatelessWidget {
                 w: FontWeight.w700, color: color, tabular: true, height: 1),
           ),
           const SizedBox(width: 2),
-          Text(unit, style: t.ts(22, color: color)),
+          Text(unit, style: t.ts(22, color: t.muted)),
         ],
       ),
     );
@@ -150,6 +150,95 @@ class LevelBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dải chạy "đang thử kết nối", cùng kiểu với thanh chọn trong Studio: vạch/pin thì một nhóm vạch sáng chạy qua,
+/// còn lại một đoạn sáng trượt trên thanh trơn. Máy tắt hiệu ứng chuyển động thì đứng yên.
+class BusyBar extends StatefulWidget {
+  const BusyBar({super.key, required this.t, this.width = 200});
+
+  final DeckTheme t;
+  final double width;
+
+  @override
+  State<BusyBar> createState() => _BusyBarState();
+}
+
+class _BusyBarState extends State<BusyBar> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still) {
+      _a.stop();
+    } else if (!_a.isAnimating) {
+      _a.repeat();
+    }
+    final segmented = t.bar == 'battery' || t.bar == 'ticks';
+    return SizedBox(
+      width: widget.width,
+      height: segmented ? 10 : 6,
+      child: AnimatedBuilder(
+        animation: _a,
+        builder: (context, _) {
+          final p = still ? 0.3 : _a.value;
+          if (segmented) {
+            final n = t.bar == 'battery' ? 10 : 24, lit = t.bar == 'battery' ? 3 : 5;
+            final head = (p * n).floor();
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < n; i++) ...[
+                  if (i > 0) SizedBox(width: t.bar == 'battery' ? 3 : 2),
+                  Expanded(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: (head - i) % n < lit ? t.text : t.track, // nhóm vạch sáng kết thúc ở head, quay vòng
+                        borderRadius: BorderRadius.circular(t.bar == 'battery' ? 2 : 1),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: CustomPaint(painter: _SlidePainter(p, t.text, t.track)),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SlidePainter extends CustomPainter {
+  const _SlidePainter(this.p, this.color, this.track);
+
+  final double p;
+  final Color color, track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = track);
+    final seg = size.width * 0.3;
+    final x = -seg + p * (size.width + seg);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(x, 0, seg, size.height), Radius.circular(size.height / 2)),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SlidePainter o) => o.p != p || o.color != color;
 }
 
 /// Vòng tròn hoặc cung 3/4 với chữ ở giữa, tự vừa ô vuông lớn nhất có thể.

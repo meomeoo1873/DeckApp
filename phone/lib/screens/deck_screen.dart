@@ -127,21 +127,27 @@ class _DeckScreenState extends State<DeckScreen> {
                 ),
                 const SizedBox(width: 6),
                 Text(pc, style: t.ts(13, w: FontWeight.w600)),
-                if (conn.viaUsb) ...[
-                  const SizedBox(width: 6),
-                  Icon(Icons.usb_rounded, size: 16, color: t.muted),
-                ],
+                Text(conn.viaUsb ? ' · USB' : ' · Wi‑Fi', style: t.ts(12, color: t.muted)),
               ],
             ),
           ),
           // Giao diện đổi trong Studio trên máy tính (Cài đặt › Giao diện), không đổi ở đây.
-          const SizedBox(width: 6),
-          IconButton(
-            tooltip: 'Ngắt kết nối',
-            onPressed: conn.disconnect,
-            color: t.muted,
-            iconSize: 20,
-            icon: const Icon(Icons.link_off_rounded),
+          // Ngắt kết nối nằm trong menu ···: icon "xích gạch" đứng cạnh chấm xanh dễ bị đọc là đang mất kết nối.
+          const SizedBox(width: 4),
+          PopupMenuButton<void>(
+            tooltip: 'Thêm',
+            color: t.dark ? const Color(0xFF1B1F27) : Colors.white,
+            icon: Icon(Icons.more_horiz_rounded, color: t.muted, size: 22),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                onTap: conn.disconnect,
+                child: Row(children: [
+                  Icon(Icons.link_off_rounded, size: 20, color: t.text),
+                  const SizedBox(width: 12),
+                  Text('Ngắt kết nối', style: t.ts(14)),
+                ]),
+              ),
+            ],
           ),
         ],
       ),

@@ -38,6 +38,28 @@ public sealed class Client
         }
     }
 
+    /// <summary>
+    /// Gửi ảnh chụp trạng thái lúc điện thoại vừa nối. Đọc nội dung khi đã giữ khóa: tin phát chen vào (vd. Discord vừa
+    /// "ready") phải chờ và đến sau, không bị trạng thái cũ trong ảnh chụp đè lên rồi kẹt mãi vì không đổi nữa.
+    /// </summary>
+    public async Task SendSnapshotAsync(Func<Task<string[]>> read)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await _lock.WaitAsync(cts.Token);
+        try
+        {
+            foreach (var json in await read())
+            {
+                if (json == "" || _ws.State != WebSocketState.Open) continue;
+                await _ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(json)), WebSocketMessageType.Text, true, cts.Token);
+            }
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     /// <summary>Cắt hẳn kết nối (dùng khi điện thoại không còn phản hồi).</summary>
     public void Abort()
     {

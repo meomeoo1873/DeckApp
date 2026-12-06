@@ -152,12 +152,8 @@ public sealed class DeckServer
             client.Authed = true;
             _hub.Add(client);
             announced = true;
-            string[] snapshot = [_sampler.StatsJson, _sampler.ArtJson, _sampler.LyricsJson, _spotify.QueueJson, _sampler.MediaJson,
-                _discord.Json, _audio.Json, _obs.Json, await _keys.IconsJsonAsync()];
-            foreach (var json in snapshot)
-            {
-                if (json != "") await client.SendAsync(json);
-            }
+            await client.SendSnapshotAsync(async () => new[] { _sampler.StatsJson, _sampler.ArtJson, _sampler.LyricsJson,
+                _spotify.QueueJson, _sampler.MediaJson, _discord.Json, _audio.Json, _obs.Json, await _keys.IconsJsonAsync() });
             Console.WriteLine($"[+] Điện thoại đã kết nối: {ip}");
 
             // 3) Nhận lệnh từ điện thoại

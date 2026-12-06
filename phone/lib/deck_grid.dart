@@ -14,9 +14,9 @@ import 'stats_widgets.dart';
 
 /// Chọn widget theo "kind" trong layout.json. Thêm widget mới = thêm một case ở đây.
 Widget buildDeckWidget(String kind, Connection c, DeckTheme t,
-    {String label = '', String where = '', String target = ''}) {
+    {String label = '', String where = '', String target = '', int? number}) {
   if (kind.startsWith('key.') || kind.startsWith('obs.')) {
-    return KeyWidget(t: t, conn: c, kind: kind, label: label, where: where, target: target);
+    return KeyWidget(t: t, conn: c, kind: kind, label: label, where: where, target: target, number: number);
   }
   switch (kind) {
     case 'clock':
@@ -101,6 +101,18 @@ class PageGrid extends StatelessWidget {
         const gap = 8.0;
         final cw = math.max(0.0, (c.maxWidth - gap * (page.cols - 1)) / page.cols);
         final ch = math.max(0.0, (c.maxHeight - gap * (page.rows - 1)) / page.rows);
+        // Đọc theo hàng (trên xuống, trái sang): phím chuyển cảnh OBS được đánh số 1, 2, 3...
+        final order = [...page.widgets]..sort((a, b) => a.$2.y != b.$2.y ? a.$2.y - b.$2.y : a.$2.x - b.$2.x);
+        final sceneNo = <int, int>{};
+        for (final (i, w) in order) {
+          if (w.kind == 'obs.scene') sceneNo[i] = sceneNo.length + 1;
+        }
+        // Discord chưa sẵn sàng: chỉ ô Discord to nhất nói lý do, các ô còn lại để trống mờ, khỏi lặp một câu.
+        final discordWait = conn.discord.status != 'ready';
+        final discords = order.where((e) => e.$2.kind.startsWith('discord.')).toList();
+        final mainDiscord = discords.isEmpty
+            ? null
+            : discords.reduce((a, b) => b.$2.w * b.$2.h > a.$2.w * a.$2.h ? b : a).$1;
         return Stack(
           children: [
             for (final (i, w) in page.widgets)
@@ -109,7 +121,10 @@ class PageGrid extends StatelessWidget {
                 top: w.y * (ch + gap),
                 width: w.w * cw + (w.w - 1) * gap,
                 height: w.h * ch + (w.h - 1) * gap,
-                child: buildDeckWidget(w.kind, conn, t, label: w.label, where: '${page.index}/$i', target: w.target),
+                child: discordWait && w.kind.startsWith('discord.') && i != mainDiscord
+                    ? Opacity(opacity: 0.45, child: DeckCard(t: t, child: const SizedBox.expand()))
+                    : buildDeckWidget(w.kind, conn, t,
+                        label: w.label, where: '${page.index}/$i', target: w.target, number: sceneNo[i]),
               ),
           ],
         );

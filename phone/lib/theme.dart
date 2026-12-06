@@ -168,15 +168,15 @@ class DeckTheme {
       default:
         return dark('glass',
             card: const Color(0x1CFFFFFF),
-            // Sáng ở mép trên trái, nhạt ở giữa: giả mặt kính.
+            // Sáng ở mép trên, nhạt dần xuống dưới: giả mặt kính; viền mờ để thẻ không thành khung sáng đồng phục.
             cardGradient: const LinearGradient(
-              begin: Alignment(-0.35, -1),
-              end: Alignment(0.35, 1),
-              colors: [Color(0x1CFFFFFF), Color(0x09FFFFFF), Color(0x0FFFFFFF)],
-              stops: [0, 0.45, 1],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x1FFFFFFF), Color(0x0AFFFFFF), Color(0x08FFFFFF)],
+              stops: [0, 0.4, 1],
             ),
-            border: const Color(0x24FFFFFF),
-            radius: 22);
+            border: const Color(0x17FFFFFF),
+            radius: 16);
     }
   }
 
@@ -207,18 +207,16 @@ class DeckTheme {
     );
   }
 
-  /// Màu đổi dần từ accent sang cam rồi đỏ khi mức dùng tăng (60% trở lên).
-  Color heat(double pct) {
-    final f = clampD((pct - 60) / 35, 0, 1);
-    if (f < 0.5) return Color.lerp(accent, mid, f * 2)!;
-    return Color.lerp(mid, hot, (f - 0.5) * 2)!;
-  }
+  // Số liệu bình thường dùng màu chữ; chỉ khi có chuyện mới có màu (cam rồi đỏ). Màu nhấn để dành cho thứ đang bật.
 
-  /// Màu theo nấc cho thanh ổ đĩa: từ 75% cam, từ 90% đỏ.
-  Color level(double pct) => pct >= 90 ? hot : pct >= 75 ? mid : accent;
+  /// Mức dùng: dưới 75% màu chữ, từ 75% cam đổi dần sang đỏ ở 95%.
+  Color heat(double pct) => pct < 75 ? text : Color.lerp(mid, hot, clampD((pct - 75) / 20, 0, 1))!;
 
-  /// Màu theo nhiệt độ: từ 55°C bắt đầu ngả cam, 85°C là đỏ hẳn (giống mockup).
-  Color heatTemp(double celsius) => heat(60 + (celsius - 55) * 35 / 30);
+  /// Màu theo nấc cho ổ đĩa: từ 75% cam, từ 90% đỏ.
+  Color level(double pct) => pct >= 90 ? hot : pct >= 75 ? mid : text;
+
+  /// Nhiệt độ: dưới 75°C màu chữ, từ 75°C cam đổi dần sang đỏ ở 90°C.
+  Color heatTemp(double celsius) => celsius < 75 ? text : Color.lerp(mid, hot, clampD((celsius - 75) / 15, 0, 1))!;
 
   Widget background({required Widget child}) {
     return DecoratedBox(

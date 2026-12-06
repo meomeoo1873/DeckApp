@@ -438,7 +438,7 @@ class NetWidget extends StatelessWidget {
           const SizedBox(height: 4),
           _row('Tải lên', up),
           const SizedBox(height: 6),
-          Expanded(child: Sparkline(data: history, color: t.accent2)),
+          Expanded(child: Sparkline(data: history, color: t.muted)),
         ],
       ),
     );
