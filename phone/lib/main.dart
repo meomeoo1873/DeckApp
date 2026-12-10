@@ -34,9 +34,7 @@ Future<void> main() async {
   runApp(DeckApp(conn: conn));
 
   // Lần trước đã kết nối thành công thì tự kết nối lại.
-  if (conn.autoConnect && conn.ip.isNotEmpty && conn.code.isNotEmpty) {
-    conn.connect(conn.ip, conn.code);
-  }
+  if (conn.autoConnect && conn.canResume) conn.resume();
 }
 
 // ThemeData của Material dựng một lần cho mỗi theme (ColorScheme.fromSeed khá nặng, app vẽ lại mỗi giây).

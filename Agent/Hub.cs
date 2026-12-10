@@ -12,6 +12,8 @@ public sealed class Client
 
     public volatile bool Authed;
     public string Remote { get; }
+    /// <summary>Điện thoại đã ghép bằng khóa riêng (null nếu nối bằng mã 6 số).</summary>
+    public string? DeviceId { get; set; }
 
     public Client(WebSocket ws, string remote)
     {
@@ -96,6 +98,14 @@ public sealed class Hub
 
     /// <summary>Địa chỉ các điện thoại đã ghép đôi (cho Studio hiển thị).</summary>
     public List<string> Remotes => _clients.Keys.Where(c => c.Authed).Select(c => c.Remote).ToList();
+
+    public bool HasDevice(string id) => _clients.Keys.Any(c => c.Authed && c.DeviceId == id);
+
+    /// <summary>Gỡ điện thoại trong Studio: cắt luôn kết nối đang mở của nó.</summary>
+    public void Kick(string id)
+    {
+        foreach (var c in _clients.Keys.Where(c => c.DeviceId == id)) c.Abort();
+    }
 
     public void Add(Client c) => _clients[c] = 0;
 

@@ -52,6 +52,8 @@
         <!-- Điện thoại nối qua Wi-Fi vào cổng 48765; luật chỉ cho chính DeckAgent.exe nhận kết nối TCP.
              Không ghi Port: WiX 5.0.2 gán cổng lỗi 0x80070057 làm hỏng cả lần cài. -->
         <fw:FirewallException Id="AgentFirewall" Name="DeckAgent" Protocol="tcp" Scope="any" />
+        <!-- Điện thoại tìm máy tính trong Wi-Fi bằng UDP cùng số cổng (Discovery.cs). -->
+        <fw:FirewallException Id="AgentFirewallUdp" Name="DeckAgent (tìm máy)" Protocol="udp" Scope="any" />
       </File>
       <!-- Tự chạy khi đăng nhập, kèm tham số background: không tự mở Studio.
            Ghi cho người dùng đang cài (HKCU) để công tắc trong Studio bật / tắt được mà không cần quyền Admin;

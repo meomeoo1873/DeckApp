@@ -105,6 +105,75 @@ internal static class Tray
         return done.Task;
     }
 
+    /// <summary>
+    /// Hộp hỏi "Cho phép điện thoại kết nối?" luôn nằm trên cùng. Trả true nếu bấm Cho phép, false nếu Từ chối
+    /// (hoặc đóng hộp), null nếu hết giờ / điện thoại bỏ đi (ct bị hủy). Luồng STA riêng: chạy được cả khi dotnet run.
+    /// </summary>
+    public static Task<bool?> AskPairAsync(string phone, bool usb, string code, CancellationToken ct)
+    {
+        var done = new TaskCompletionSource<bool?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                bool? answer = false;
+                using var form = new Form
+                {
+                    Text = "DeckApp",
+                    Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+                    TopMost = true,
+                    FormBorderStyle = FormBorderStyle.FixedDialog,
+                    MaximizeBox = false,
+                    MinimizeBox = false,
+                    StartPosition = FormStartPosition.CenterScreen,
+                    AutoSize = true,
+                    AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                    Font = new Font("Segoe UI", 10.5f),
+                    Padding = new Padding(16),
+                };
+                var col = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+                Label Line(string s, Font? f = null) => new() { Text = s, AutoSize = true, MaximumSize = new Size(420, 0), Font = f ?? form.Font, Margin = new Padding(0, 0, 0, 10) };
+                col.Controls.Add(Line($"{phone} muốn kết nối với máy tính này {(usb ? "qua cáp USB" : "qua Wi‑Fi")}.", new Font(form.Font, FontStyle.Bold)));
+                col.Controls.Add(Line("Mã trên điện thoại phải giống mã này:"));
+                col.Controls.Add(Line($"{code[..2]} {code[2..]}", new Font("Segoe UI", 28f, FontStyle.Bold)));
+                col.Controls.Add(Line("Không phải điện thoại của bạn thì bấm Từ chối."));
+                var row = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
+                var allow = new Button { Text = "Cho phép", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
+                var deny = new Button { Text = "Từ chối", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
+                allow.Click += (_, _) => { answer = true; form.Close(); };
+                deny.Click += (_, _) => form.Close();
+                row.Controls.Add(allow);
+                row.Controls.Add(deny);
+                col.Controls.Add(row);
+                form.Controls.Add(col);
+                form.CancelButton = deny; // Esc = Từ chối
+                form.ActiveControl = deny; // Enter (gõ phím lỡ tay) không tự cho phép
+                CancellationTokenRegistration reg = default;
+                form.Shown += (_, _) =>
+                {
+                    form.Activate();
+                    System.Media.SystemSounds.Asterisk.Play();
+                    reg = ct.Register(() =>
+                    {
+                        try { form.BeginInvoke(() => { answer = null; form.Close(); }); }
+                        catch (InvalidOperationException) { } // hộp vừa đóng
+                    });
+                };
+                form.FormClosed += (_, _) => reg.Dispose();
+                Application.Run(form);
+                done.TrySetResult(answer);
+            }
+            catch (Exception e)
+            {
+                done.TrySetException(e);
+            }
+        })
+        { IsBackground = true, Name = "Ghép đôi" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return done.Task;
+    }
+
     public static void Error(string msg) =>
         MessageBox.Show(msg, "DeckAgent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 }

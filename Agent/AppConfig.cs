@@ -27,7 +27,50 @@ public sealed class AppConfig
     public string DiscordRefreshToken { get; set; } = "";
     public DateTime DiscordTokenExpires { get; set; }
 
+    /// <summary>Mã nhận diện máy này (không bí mật): điện thoại dùng để nhớ khóa riêng cho từng máy tính.</summary>
+    public string PcId { get; set; } = "";
+
+    /// <summary>Điện thoại đã ghép bằng cách chạm tên máy rồi bấm Cho phép. Chỉ lưu mã băm của khóa.</summary>
+    public List<PairedDevice> Devices { get; set; } = [];
+
     private static readonly object SaveLock = new();
+
+    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
+
+    public List<PairedDevice> DeviceList()
+    {
+        lock (SaveLock) return [.. Devices];
+    }
+
+    public PairedDevice? DeviceByToken(string token)
+    {
+        var h = System.Text.Encoding.ASCII.GetBytes(Hash(token));
+        lock (SaveLock)
+            return Devices.FirstOrDefault(d => CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(d.TokenHash), h));
+    }
+
+    /// <summary>Ghép (hoặc ghép lại) một điện thoại, trả về khóa mới để gửi cho nó. Khóa gốc không lưu lại.</summary>
+    public string AddDevice(string id, string name)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        lock (SaveLock)
+        {
+            Devices.RemoveAll(d => d.Id == id);
+            Devices.Add(new PairedDevice { Id = id, Name = name, TokenHash = Hash(token), Added = DateTime.Now });
+            Save();
+        }
+        return token;
+    }
+
+    public bool RemoveDevice(string id)
+    {
+        lock (SaveLock)
+        {
+            if (Devices.RemoveAll(d => d.Id == id) == 0) return false;
+            Save();
+            return true;
+        }
+    }
 
     public void Save()
     {
@@ -79,6 +122,11 @@ public sealed class AppConfig
             cfg.StudioToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             changed = true;
         }
+        if (cfg.PcId is not { Length: 16 })
+        {
+            cfg.PcId = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+            changed = true;
+        }
         if (changed) cfg.Save();
 
         if (!File.Exists(LayoutPath))
@@ -88,4 +136,12 @@ public sealed class AppConfig
 
         return cfg;
     }
+}
+
+public sealed class PairedDevice
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string TokenHash { get; set; } = "";
+    public DateTime Added { get; set; }
 }

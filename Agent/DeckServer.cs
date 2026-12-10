@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -8,7 +9,8 @@ namespace DeckAgent;
 
 /// <summary>
 /// Xử lý kết nối từ điện thoại.
-/// Giao thức: điện thoại gửi {"type":"hello","code":"123456"} đầu tiên.
+/// Giao thức: điện thoại gửi "hello" đầu tiên, kèm một trong ba thứ: "token" (đã ghép), "code" (mã 6 số, cách cũ),
+/// hoặc chỉ "deviceId" + "device" (ghép mới: máy tính hỏi Cho phép rồi gửi "paired" kèm khóa riêng).
 /// Đúng mã thì agent trả welcome, layout, stats, media rồi tiếp tục phát stats/media mỗi giây.
 /// Điện thoại gửi {"type":"action","id":"media.playpause"} để điều khiển.
 /// </summary>
@@ -44,6 +46,50 @@ public sealed class DeckServer
         _audio = audio;
         _keys = keys;
         _obs = obs;
+    }
+
+    private int _pairing; // chỉ một hộp hỏi Cho phép mỗi lúc
+
+    /// <summary>
+    /// Ghép đôi mới: gửi mã 4 số cho điện thoại, hiện hộp Cho phép / Từ chối trên máy tính, chờ tối đa 60 giây.
+    /// Trả thêm lệnh đọc WebSocket còn đang chờ (để vòng nhận tin dùng tiếp, không đọc chồng hai lệnh).
+    /// </summary>
+    private async Task<(bool Ok, Task<string?>? Pending)> PairAsync(Client client, WebSocket ws, string ip, string name, CancellationToken aborted)
+    {
+        if (Interlocked.CompareExchange(ref _pairing, 1, 0) != 0)
+        {
+            await client.SendAsync(Err("busy"));
+            return (false, null);
+        }
+        try
+        {
+            var code = RandomNumberGenerator.GetInt32(1000, 10000).ToString();
+            await client.SendAsync(JsonSerializer.Serialize(new { type = "pairing", code, name = Discovery.PcName }));
+            // Điện thoại không gửi gì khi đang chờ: đọc được gì (hoặc mất kết nối) nghĩa là người dùng đã bấm Hủy.
+            var recv = Client.ReceiveTextAsync(ws, aborted);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            var usb = IPAddress.TryParse(ip, out var addr) && IPAddress.IsLoopback(addr);
+            var ask = Tray.AskPairAsync(name, usb, code, cts.Token);
+            if (await Task.WhenAny(ask, recv) != ask)
+            {
+                cts.Cancel();
+                await ask;
+                return (false, null);
+            }
+            var answer = await ask;
+            if (answer == true)
+            {
+                Console.WriteLine($"[+] Đã cho phép {name} ({ip}) kết nối.");
+                return (true, recv);
+            }
+            if (answer == false) RegisterFailure(ip); // bấm Từ chối 5 lần thì khóa 1 phút, chống bị hỏi dồn dập
+            await client.SendAsync(Err(answer == false ? "denied" : "timeout"));
+            return (false, null);
+        }
+        finally
+        {
+            _pairing = 0;
+        }
     }
 
     private bool IsLocked(string ip) =>
@@ -100,6 +146,7 @@ public sealed class DeckServer
         using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
         var client = new Client(ws, ip);
         var announced = false;
+        Task<string?>? pending = null; // tin đang chờ đọc từ lúc hỏi Cho phép (WebSocket chỉ cho một lệnh đọc một lúc)
 
         try
         {
@@ -112,21 +159,22 @@ public sealed class DeckServer
             }
             if (first == null) return;
 
-            string? code = null;
+            string? code = null, token = null, deviceId = null, device = null;
             try
             {
                 using var doc = JsonDocument.Parse(first);
                 var root = doc.RootElement;
-                if (root.TryGetProperty("type", out var typeEl) &&
-                    typeEl.GetString() == "hello" &&
-                    root.TryGetProperty("code", out var codeEl))
+                if (root.TryGetProperty("type", out var typeEl) && typeEl.GetString() == "hello")
                 {
-                    code = codeEl.GetString();
+                    string? Str(string name) => root.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
+                    code = Str("code");
+                    token = Str("token");
+                    deviceId = Str("deviceId");
+                    device = Str("device");
                 }
             }
             catch
             {
-                code = null;
             }
 
             if (IsLocked(ip))
@@ -135,19 +183,48 @@ public sealed class DeckServer
                 return;
             }
 
-            if (code == null || !CodeOk(code))
+            if (code != null)
             {
-                RegisterFailure(ip);
-                await Task.Delay(500);
-                await client.SendAsync(Err("bad_code"));
-                return;
+                // Cách cũ, vẫn giữ làm dự phòng: nhập IP và mã 6 số
+                if (!CodeOk(code))
+                {
+                    RegisterFailure(ip);
+                    await Task.Delay(500);
+                    await client.SendAsync(Err("bad_code"));
+                    return;
+                }
+            }
+            else if (token != null)
+            {
+                var d = _cfg.DeviceByToken(token);
+                if (d == null)
+                {
+                    RegisterFailure(ip);
+                    await Task.Delay(500);
+                    await client.SendAsync(Err("unpaired")); // đã bị gỡ trong Studio: điện thoại xóa khóa, ghép lại
+                    return;
+                }
+                client.DeviceId = d.Id;
+            }
+            else
+            {
+                if (deviceId is not { Length: > 0 and <= 64 })
+                {
+                    await client.SendAsync(Err("bad_request"));
+                    return;
+                }
+                var name = string.IsNullOrWhiteSpace(device) ? "Điện thoại" : device.Trim()[..Math.Min(device.Trim().Length, 40)];
+                (var ok, pending) = await PairAsync(client, ws, ip, name, ctx.RequestAborted);
+                if (!ok) return;
+                client.DeviceId = deviceId;
+                await client.SendAsync(JsonSerializer.Serialize(new { type = "paired", token = _cfg.AddDevice(deviceId, name), id = _cfg.PcId }));
             }
 
             _fails.TryRemove(ip, out _);
 
             // 2) Chào và gửi layout, rồi vào danh sách phát tin TRƯỚC khi gửi ảnh chụp trạng thái:
             // Discord/OBS/âm thanh chỉ phát khi đổi, đổi đúng lúc đang gửi thì điện thoại vẫn nhận được.
-            await client.SendAsync(JsonSerializer.Serialize(new { type = "welcome", name = Environment.MachineName }));
+            await client.SendAsync(JsonSerializer.Serialize(new { type = "welcome", name = Discovery.PcName, id = _cfg.PcId }));
             await client.SendAsync(_layout.Message());
             client.Authed = true;
             _hub.Add(client);
@@ -159,7 +236,8 @@ public sealed class DeckServer
             // 3) Nhận lệnh từ điện thoại
             while (ws.State == WebSocketState.Open)
             {
-                var msg = await Client.ReceiveTextAsync(ws, ctx.RequestAborted);
+                var msg = await (pending ?? Client.ReceiveTextAsync(ws, ctx.RequestAborted));
+                pending = null;
                 if (msg == null) break;
                 await OnMessageAsync(msg);
             }

@@ -66,6 +66,7 @@ var keys = new KeyActions(layout, discord, audio, media, obs);
 var server = new DeckServer(cfg, hub, layout, sampler, media, spotify, discord, audio, keys, obs);
 layout.Changed = async () => await hub.BroadcastAsync(await keys.IconsJsonAsync());
 var usb = new UsbBridge();
+var discovery = new Discovery(cfg);
 
 // Tìm wwwroot cạnh file .exe, không theo thư mục hiện tại: chạy từ shortcut hay bản cài đặt vẫn mở được Studio.
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args.Where(a => a != "--background").ToArray(), ContentRootPath = AppContext.BaseDirectory });
@@ -79,7 +80,7 @@ app.Use(async (ctx, next) =>
 {
     var path = ctx.Request.Path;
     var local = ctx.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
-    if (!local && !path.StartsWithSegments("/ws") && path != "/")
+    if (!local && !path.StartsWithSegments("/ws") && path != "/" && path != "/hello")
     {
         ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
         return;
@@ -102,6 +103,9 @@ app.MapGet("/studio-window", () =>
     return "ok";
 });
 app.Map("/ws", async context => await server.HandleAsync(context));
+// Điện thoại hỏi ở đây khi UDP không tới được: qua cáp (adb reverse chỉ chuyển TCP), hoặc IP đã nhớ nằm ở mạng con khác
+// (hai router nối nhau: tin phát UDP không qua được router). Chỉ trả tên máy và mã máy, như trả lời UDP.
+app.MapGet("/hello", () => Results.Text(Discovery.Reply(cfg), "application/json; charset=utf-8"));
 
 var api = app.MapGroup("/api").AddEndpointFilter(async (ctx, next) =>
 {
@@ -131,6 +135,8 @@ api.MapGet("/status", () => new
     code = cfg.Code,
     ips = LocalIps().Select(x => new { ip = x.Ip, nic = x.Nic }),
     phones = hub.Remotes,
+    pcName = Discovery.PcName,
+    devices = cfg.DeviceList().Select(d => new { id = d.Id, name = d.Name, added = d.Added.ToString("dd/MM/yyyy"), online = hub.HasDevice(d.Id) }),
     layoutPath = AppConfig.LayoutPath,
     usb = new { adb = usb.AdbPath, devices = usb.Devices },
     cpuTemp = new { ok = sensors?.CpuTempOk == true, pawnio = HardwareSensors.PawnIoInstalled, admin = HardwareSensors.IsAdmin },
@@ -139,6 +145,16 @@ api.MapGet("/status", () => new
     obs = new { status = obs.Status, scenes = obs.Scenes, audio = obs.AudioNames, sources = obs.SourceNames },
     // Chỉ bản cài đặt (chạy ẩn) mới có công tắc; chạy bằng dotnet run thì Studio ẩn nó đi.
     autostart = new { supported = headless, on = AutoStart.On }
+});
+
+// Gỡ điện thoại đã ghép: lần sau nó phải xin Cho phép lại.
+api.MapPost("/devices/remove", async (HttpRequest req) =>
+{
+    var body = await req.ReadFromJsonAsync<Dictionary<string, string>>();
+    var id = body?.GetValueOrDefault("id") ?? "";
+    if (!cfg.RemoveDevice(id)) return Results.BadRequest(new { error = "Không tìm thấy điện thoại này." });
+    hub.Kick(id);
+    return Results.Ok(new { ok = true });
 });
 
 // Công tắc "Khởi động cùng Windows" trong Studio.
@@ -203,6 +219,7 @@ layout.Watch(hub);
 var stopping = app.Lifetime.ApplicationStopping;
 Background.Run("Thông số", sampler.RunAsync, stopping);
 Background.Run("USB", usb.RunAsync, stopping);
+Background.Run("Tìm máy", discovery.RunAsync, stopping);
 Background.Run("Spotify", ct => spotify.RunAsync(hub, ct), stopping);
 Background.Run("Discord", discord.RunAsync, stopping);
 Background.Run("Âm thanh", audio.RunAsync, stopping);

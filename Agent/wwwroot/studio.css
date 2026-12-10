@@ -278,3 +278,7 @@ code.input { display: flex; align-items: center; font-family: ui-monospace, 'Cas
 .ctx-menu .danger:not(:disabled) { color: var(--danger); }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: var(--text); color: var(--desk); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 60; }
 #toast.on { opacity: 1; }
+
+/* Trang Kết nối: phần nhập IP + mã 6 số thu gọn, chỉ dùng khi điện thoại không tự tìm thấy máy */
+.manual > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }
+.manual[open] > summary { margin-bottom: 8px; }

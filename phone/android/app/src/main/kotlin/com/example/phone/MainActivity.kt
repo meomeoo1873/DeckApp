@@ -23,6 +23,14 @@ class MainActivity : FlutterActivity() {
                 if (level < 0 || scale <= 0) result.success(null)
                 else result.success(mapOf("level" to level * 100 / scale, "charging" to plugged))
             }
+        // Tên điện thoại hiện trong hộp "Cho phép kết nối?" trên máy tính. Tên người dùng đặt (Samsung: "Galaxy A30"),
+        // không có thì tên kiểu máy (SM-A305F). Không cần quyền.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "deckapp/device")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "name") return@setMethodCallHandler result.notImplemented()
+                val named = android.provider.Settings.Global.getString(contentResolver, "device_name")
+                result.success(if (named.isNullOrBlank()) android.os.Build.MODEL else named)
+            }
         // "Luôn sáng" chọn trong Studio: cờ của cửa sổ app, tự hết tác dụng khi rời app, không cần quyền.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "deckapp/screen")
             .setMethodCallHandler { call, result ->

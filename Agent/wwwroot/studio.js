@@ -787,7 +787,7 @@
       ? '<ul class="ip-list">' + u.devices.map((d) =>
           `<li><b>${esc(d.serial)}</b> <span class="${d.forwarded ? 'tone-ok' : 'tone-warn'}">${esc(d.forwarded ? USB_STATE.device : USB_STATE[d.state] || d.state)}</span></li>`).join('') + '</ul>'
       : note('Chưa thấy điện thoại nào. Cắm cáp và bật Gỡ lỗi USB trên điện thoại.');
-    return list + note('Trên điện thoại chọn tab "Cáp USB" rồi nhập mã ghép đôi (chỉ lần đầu).');
+    return list + note('Mở app DeckApp trên điện thoại: app báo đã tìm thấy máy này qua cáp, bấm Kết nối rồi bấm Cho phép trên máy tính (chỉ lần đầu).');
   }
 
   /// Hướng dẫn bật nhiệt độ CPU theo đúng bước còn thiếu trên máy này.
@@ -867,6 +867,15 @@
       note('Vài giây sau mục này chuyển sang "Đã nối với OBS".');
   }
 
+  // Điện thoại đã bấm Cho phép: tự kết nối không hỏi lại, tới khi bấm Gỡ.
+  function devicesHtml(list) {
+    if (!list || !list.length) return note('Chưa có điện thoại nào. Ghép xong, điện thoại hiện ở đây.');
+    return '<ul class="ip-list">' + list.map((d) =>
+      `<li class="hrow"><span class="grow"><b>${esc(d.name)}</b> <span class="${d.online ? 'tone-ok' : 'muted'}">${d.online ? 'đang kết nối' : 'ghép ngày ' + esc(d.added)}</span></span>` +
+      `<button type="button" class="btn danger" data-dev="${esc(d.id)}" data-name="${esc(d.name)}">Gỡ</button></li>`).join('') + '</ul>' +
+      note('Gỡ thì điện thoại đó phải xin Cho phép lại mới kết nối được.');
+  }
+
   // Kết nối qua cáp đi vào 127.0.0.1 của máy tính.
   const phoneLabel = (ip) => (/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(ip) ? 'qua cáp USB' : 'qua Wi‑Fi · ' + ip.replace(/^::ffff:/, ''));
 
@@ -875,10 +884,13 @@
     setHtml($('connect'), !s ? '<p class="muted">Đang lấy thông tin từ DeckAgent…</p>' :
       '<h1>Kết nối thiết bị</h1>' +
       '<div class="panel"><h2>Điện thoại qua Wi‑Fi</h2>' +
-      note('Điện thoại và máy tính dùng chung Wi‑Fi. Trong app DeckApp, nhập một IP bên dưới và mã ghép đôi. Sai 5 lần thì IP đó bị khóa 1 phút.') +
+      note(`Điện thoại và máy tính dùng chung Wi‑Fi. Mở app DeckApp trên điện thoại, chạm vào <b>${esc(s.pcName)}</b>, rồi bấm <b>Cho phép</b> trong hộp hiện ra trên máy tính. Chỉ làm một lần.`) +
+      '<details class="manual"><summary>Điện thoại không tự thấy máy này? (Wi‑Fi khách, hai router, mạng chặn tìm thiết bị)</summary>' +
+      note('Trong app chọn Nhập thủ công, nhập một IP bên dưới. Để trống mã ghép đôi thì máy tính hỏi Cho phép; hoặc nhập mã dưới đây (sai 5 lần thì IP đó bị khóa 1 phút).') +
       `<span class="code">${esc(s.code.slice(0, 3) + ' ' + s.code.slice(3))}</span>` +
       '<ul class="ip-list">' + s.ips.map((x) => `<li><b>${esc(x.ip)}</b> <span class="muted">(${esc(x.nic)})</span></li>`).join('') + '</ul>' +
-      note(`Cổng ${s.port}. Bộ cài đã mở sẵn tường lửa cho cổng này.`) + '</div>' +
+      note(`Cổng ${s.port}. Bộ cài đã mở sẵn tường lửa cho cổng này.`) + '</details></div>' +
+      '<div class="panel"><h2>Điện thoại đã ghép</h2>' + devicesHtml(s.devices) + '</div>' +
       '<div class="panel"><h2>Đang kết nối</h2>' + stateLine(s.phones.length ? s.phones.map((ip) => esc(phoneLabel(ip))).join('<br>') : '<span class="muted">Chưa có điện thoại nào.</span>') + '</div>' +
       '<div class="panel"><h2>Điện thoại qua cáp USB</h2>' + usbHtml(s.usb) + '</div>' +
       '<div class="panel" id="cpu-temp"><h2>Nhiệt độ CPU</h2>' + cpuTempHtml(s.cpuTemp) + '</div>' +
@@ -951,7 +963,11 @@
     try { toast(await fn()); pollStatus(); } catch (err) { toast(err.message); }
   }
   $('connect').addEventListener('click', (e) => {
-    const sp = e.target.closest('[data-sp]'), dc = e.target.closest('[data-dc]'), cp = e.target.closest('[data-copy]');
+    const sp = e.target.closest('[data-sp]'), dc = e.target.closest('[data-dc]'), cp = e.target.closest('[data-copy]'), dev = e.target.closest('[data-dev]');
+    if (dev) {
+      act(async () => { await api('POST', '/devices/remove', JSON.stringify({ id: dev.dataset.dev })); return 'Đã gỡ ' + dev.dataset.name; });
+      return;
+    }
     if (sp) {
       act(async () => {
         if (sp.dataset.sp === 'unlink') { await api('POST', '/spotify/unlink'); return 'Đã hủy liên kết Spotify'; }

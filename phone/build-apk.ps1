@@ -4,8 +4,8 @@
 $ErrorActionPreference = 'Stop'
 # Phiên bản hiện trong Cài đặt › Ứng dụng. Bản sau: tăng $version (1.1, 1.2...) và luôn tăng $build thêm 1,
 # Android chỉ cho cài đè khi $build lớn hơn bản đang cài.
-$version = '2.0'
-$build = 2
+$version = '2.1'
+$build = 3
 
 Set-Location $PSScriptRoot
 flutter build apk --release --target-platform android-arm64 --build-name=$version --build-number=$build
